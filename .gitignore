@@ -27,8 +27,21 @@ dist-ssr
 *.jks
 *.keystore
 android/keystore.properties
+android/local.properties
 google-services.json
 
 # iOS
 ios/App/Pods/
 ios/DerivedData/
+
+# Environment / secrets
+.env
+.env.*
+*.pem
+# Build artifacts Android/iOS
+android/app/build/
+android/.gradle/
+ios/App/build/
+
+# Claude Code
+.claude/

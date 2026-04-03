@@ -101,7 +101,7 @@ export const useAgentStore = create<AgentState>()(
     }),
     {
       name: 'nexus-agents',
-      version: 2,
+      version: 3,
       partialize: (state) => ({ agents: state.agents }),
       migrate: (persisted: unknown, version: number) => {
         const state = persisted as Record<string, unknown>;
@@ -113,6 +113,15 @@ export const useAgentStore = create<AgentState>()(
             muted: a.muted ?? false,
             blocked: a.blocked ?? false,
             installedPlugins: a.installedPlugins ?? [],
+          }));
+        }
+        if (version < 3) {
+          // v2→v3: add provider fields
+          const agents = (state.agents ?? []) as Record<string, unknown>[];
+          state.agents = agents.map((a) => ({
+            ...a,
+            provider: a.provider ?? undefined,
+            providerModel: a.providerModel ?? undefined,
           }));
         }
         return state as unknown as AgentState;

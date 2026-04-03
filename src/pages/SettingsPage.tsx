@@ -13,15 +13,16 @@ import {
   Volume2, Type, Droplets, RotateCcw, Check, Shield, Lock,
   Clock, Trash2, AlertTriangle, Eye, ShieldCheck, Key,
   Database, Radio, ScrollText, Code2, Download, Upload, HardDrive,
-  Loader2, ExternalLink, Info,
+  Loader2, ExternalLink, Info, Cpu,
 } from 'lucide-react';
 import { BackupService } from '@/services/backup/BackupService';
+import { ProvidersConfig } from '@/components/settings/ProvidersConfig';
 import type { ThemeId } from '@/config/themes';
 
 const PRIVACY_POLICY_URL = 'https://salvatds.github.io/nexusai-privacy/';
 const SUPPORT_EMAIL = 'nexusai.app@proton.me';
 
-type SettingsSection = 'main' | 'gateway' | 'appearance' | 'notifications' | 'voice' | 'language' | 'help' | 'security' | 'securityInfo' | 'backup';
+type SettingsSection = 'main' | 'gateway' | 'providers' | 'appearance' | 'notifications' | 'voice' | 'language' | 'help' | 'security' | 'securityInfo' | 'backup';
 
 const themeOptionsDef: { id: ThemeId; labelKey: string; icon: React.ReactNode; desc: string }[] = [
   { id: 'dark', labelKey: 'settings.theme.dark', icon: <Moon size={20} />, desc: 'Elegant dark interface' },
@@ -131,6 +132,7 @@ export function SettingsPage() {
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-0.5">
           {renderMenuItem(<Wifi size={18} />, t('settings.gateway.title'), 'gateway', gateway.status === 'connected' ? t('settings.gateway.subtitle.on') : t('settings.gateway.subtitle.off'))}
+          {renderMenuItem(<Cpu size={18} />, t('settings.providers.title'), 'providers', t('settings.providers.subtitle'))}
           <button
             onClick={enterAppearance}
             className="w-full flex items-center gap-3.5 px-4 py-3.5 text-left hover:bg-[var(--surface-hover)] transition-all cursor-pointer rounded-xl group"
@@ -173,6 +175,17 @@ export function SettingsPage() {
             <Info size={14} className="text-[var(--accent-warning)] shrink-0 mt-0.5" />
             <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">{t('settings.gateway.aiDisclaimer')}</p>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (section === 'providers') {
+    return (
+      <div className="flex flex-col h-full animate-fade-in">
+        <SettingsBackHeader onBack={goBack} title={t('settings.providers.title')} />
+        <div className="flex-1 overflow-y-auto p-5 space-y-5 max-w-lg">
+          <ProvidersConfig />
         </div>
       </div>
     );

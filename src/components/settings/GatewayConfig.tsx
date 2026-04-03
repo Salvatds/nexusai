@@ -211,6 +211,11 @@ export function GatewayConfig() {
         </span>
       </div>
 
+      {/* AI disclaimer */}
+      <p className="text-[11px] text-[var(--text-muted)] leading-relaxed">
+        {t('settings.gateway.aiDisclaimer')}
+      </p>
+
       {/* Buttons */}
       <div className="flex gap-2">
         <Button

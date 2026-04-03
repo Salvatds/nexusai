@@ -14,11 +14,22 @@ interface MapFallbackProps {
 export default function MapFallback({ data }: MapFallbackProps) {
   const t = useTranslation();
 
-  const lat = data?.center?.lat;
-  const lng = data?.center?.lng;
-  const zoom = data?.zoom ?? 14;
-  const markers = Array.isArray(data?.markers) ? data.markers : [];
-  const hasCoords = typeof lat === 'number' && typeof lng === 'number';
+  if (!data || typeof data !== 'object') {
+    return (
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)]/60 p-4 flex items-center gap-2">
+        <MapPin size={16} className="text-[var(--text-muted)]" />
+        <span className="text-sm text-[var(--text-muted)]">{t('rich.mapUnavailable')}</span>
+      </div>
+    );
+  }
+
+  const lat = data.center?.lat;
+  const lng = data.center?.lng;
+  const zoom = typeof data.zoom === 'number' && data.zoom > 0 ? data.zoom : 14;
+  const markers = Array.isArray(data.markers) ? data.markers.filter(
+    (m) => m && typeof m.lat === 'number' && typeof m.lng === 'number'
+  ) : [];
+  const hasCoords = typeof lat === 'number' && !isNaN(lat) && typeof lng === 'number' && !isNaN(lng);
 
   const googleMapsUrl = hasCoords
     ? `https://www.google.com/maps/@${lat},${lng},${zoom}z`

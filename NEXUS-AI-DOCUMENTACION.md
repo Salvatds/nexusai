@@ -7,34 +7,37 @@
 3. [Arquitectura de la Aplicacion](#3-arquitectura-de-la-aplicacion)
 4. [Pantallas y Navegacion](#4-pantallas-y-navegacion)
 5. [Sistema de Agentes](#5-sistema-de-agentes)
-6. [Conversaciones y Mensajes](#6-conversaciones-y-mensajes)
-7. [Contenido Rico (Protocolo nexus:)](#7-contenido-rico-protocolo-nexus)
-8. [Chats de Grupo](#8-chats-de-grupo)
-9. [Sistema de Voz (STT/TTS)](#9-sistema-de-voz-stttts)
-10. [Manejo de Media](#10-manejo-de-media)
-11. [Gateway y WebSocket](#11-gateway-y-websocket)
-12. [Seguridad y Autenticacion](#12-seguridad-y-autenticacion)
-13. [Ajustes y Personalizacion](#13-ajustes-y-personalizacion)
-14. [Temas y Apariencia](#14-temas-y-apariencia)
-15. [Notificaciones](#15-notificaciones)
-16. [Almacenamiento de Datos](#16-almacenamiento-de-datos)
-17. [Copia de Seguridad y Restauracion](#17-copia-de-seguridad-y-restauracion)
-18. [Sistema de Migracion de Datos](#18-sistema-de-migracion-de-datos)
-19. [Gestion de Tareas](#19-gestion-de-tareas)
-20. [Atajos de Teclado y Paleta de Comandos](#20-atajos-de-teclado-y-paleta-de-comandos)
-21. [Internacionalizacion (i18n)](#21-internacionalizacion-i18n)
-22. [Capacitor y Funciones Nativas](#22-capacitor-y-funciones-nativas)
-23. [Rendimiento y Optimizacion](#23-rendimiento-y-optimizacion)
-24. [Flujos de Uso](#24-flujos-de-uso)
-25. [Modo Demo](#25-modo-demo)
-26. [Accesibilidad](#26-accesibilidad)
-27. [Posibilidades y Extensiones Futuras](#27-posibilidades-y-extensiones-futuras)
+6. [Proveedores de IA Nativos](#6-proveedores-de-ia-nativos)
+7. [Conversaciones y Mensajes](#7-conversaciones-y-mensajes)
+8. [Contenido Rico (Protocolo nexus:)](#8-contenido-rico-protocolo-nexus)
+9. [Chats de Grupo](#9-chats-de-grupo)
+10. [Sistema de Voz (STT/TTS)](#10-sistema-de-voz-stttts)
+11. [Manejo de Media](#11-manejo-de-media)
+12. [Gateway y WebSocket](#12-gateway-y-websocket)
+13. [Seguridad y Autenticacion](#13-seguridad-y-autenticacion)
+14. [Ajustes y Personalizacion](#14-ajustes-y-personalizacion)
+15. [Temas y Apariencia](#15-temas-y-apariencia)
+16. [Notificaciones](#16-notificaciones)
+17. [Almacenamiento de Datos](#17-almacenamiento-de-datos)
+18. [Copia de Seguridad y Restauracion](#18-copia-de-seguridad-y-restauracion)
+19. [Sistema de Migracion de Datos](#19-sistema-de-migracion-de-datos)
+20. [Gestion de Tareas](#20-gestion-de-tareas)
+21. [Atajos de Teclado y Paleta de Comandos](#21-atajos-de-teclado-y-paleta-de-comandos)
+22. [Internacionalizacion (i18n)](#22-internacionalizacion-i18n)
+23. [Capacitor y Funciones Nativas](#23-capacitor-y-funciones-nativas)
+24. [Rendimiento y Optimizacion](#24-rendimiento-y-optimizacion)
+25. [Flujos de Uso](#25-flujos-de-uso)
+26. [Modo Demo y Atlas](#26-modo-demo-y-atlas)
+27. [Guia de Ayuda y Politica de Privacidad](#27-guia-de-ayuda-y-politica-de-privacidad)
+28. [Build de Produccion](#28-build-de-produccion)
+29. [Accesibilidad](#29-accesibilidad)
+30. [Posibilidades y Extensiones Futuras](#30-posibilidades-y-extensiones-futuras)
 
 ---
 
 ## 1. Que es NexusAI
 
-NexusAI es una aplicacion de mensajeria inteligente de nivel empresarial disenada para comunicarse con agentes de inteligencia artificial. Funciona como un WhatsApp o Telegram, pero en lugar de hablar con personas, el usuario interactua con agentes IA configurables y conectados a traves de un gateway WebSocket en tiempo real.
+NexusAI es tu centro de mando para agentes de inteligencia artificial. Conecta con proveedores como OpenAI, Groq u OpenRouter y chatea con tus agentes de IA en tiempo real con respuestas en streaming. Tambien soporta conexion via gateway WebSocket para configuraciones avanzadas.
 
 ### Filosofia de diseno
 
@@ -45,7 +48,9 @@ NexusAI es una aplicacion de mensajeria inteligente de nivel empresarial disenad
 
 ### Que puede hacer el usuario
 
+- Conectar proveedores de IA (OpenAI, Groq, OpenRouter) con solo una API key.
 - Crear y configurar agentes IA con personalidades, modelos y capacidades personalizadas.
+- Chatear con Atlas, el asistente nativo que funciona desde el primer momento.
 - Mantener conversaciones en tiempo real con uno o varios agentes simultaneamente.
 - Enviar texto, imagenes, archivos, notas de voz y recibir respuestas ricas e interactivas.
 - Gestionar tareas creadas por los agentes.
@@ -140,25 +145,29 @@ src/
 Usuario -> UI (React) -> Store (Zustand) -> Persistencia (localStorage/IndexedDB)
                 |                                    |
                 v                                    v
-         WebSocket Client  <------>  Gateway Server (externo)
-                |
-                v
-         MessageRouter -> Stores (actualiza estado)
+         Message Router (4 niveles de prioridad):
+           1. Demo -> DemoService (respuestas simuladas, solo si no hay proveedor)
+           2. Provider API -> ProviderService (OpenAI/Groq/OpenRouter via HTTPS+SSE)
+           3. OpenClaw -> Endpoint HTTP propio del agente
+           4. WebSocket -> Gateway Server (externo)
+           5. Fallback -> Respuesta de error
 ```
 
 ### Patron de estado
 
 Cada dominio tiene su propio store Zustand con middleware `persist`:
 
-- **useAgentStore**: Agentes y su configuracion
+- **useAgentStore**: Agentes y su configuracion (v3: incluye provider y providerModel)
 - **useConversationStore**: Metadatos de conversaciones
 - **useMessageStore**: Mensajes por conversacion
 - **useGroupStore**: Grupos de agentes
 - **useSettingsStore**: Preferencias del usuario, disclaimer IA aceptado
 - **useAuthStore**: PIN, biometria, sesiones
-- **useGatewayStore**: Configuracion de conexion
+- **useGatewayStore**: Configuracion de conexion WebSocket
+- **useProviderStore**: Claves API cifradas de proveedores IA (OpenAI, Groq, OpenRouter)
 - **useVoiceStore**: Estado de sesion de voz
 - **useTaskStore**: Tareas de agentes
+- **useToastStore**: Notificaciones toast de la UI
 
 ---
 
@@ -218,21 +227,22 @@ Todas las paginas se cargan bajo demanda con `React.lazy()` y `Suspense`, lo que
 ### SettingsPage
 
 Dividida en secciones:
-- **Gateway**: URL del servidor, token de autenticacion, estado de conexion. Incluye banner informativo sobre el uso de servicios externos de IA.
+- **Proveedores IA**: Configuracion de claves API para OpenAI, Groq y OpenRouter. Cada card muestra estado (key set/no key), boton test, badge de tier gratis, enlace "Crear cuenta gratis" cuando no hay key, y lista de modelos disponibles.
+- **Gateway**: URL del servidor WebSocket, token de autenticacion, estado de conexion (modo avanzado).
 - **Apariencia**: Tema, fondo del chat, tamano de fuente, densidad, fuente.
 - **Notificaciones**: Activar/desactivar, sonidos, modo No Molestar.
 - **Voz**: Proveedores TTS/STT, idioma, velocidad, tono, claves API.
 - **Idioma**: Selector de 30 idiomas.
 - **Seguridad**: PIN, biometria, bloqueo automatico, historial de sesiones, borrar todos los datos.
 - **Copia de seguridad**: Exportar/importar datos completos. Incluye acceso directo a "Eliminar todos mis datos".
-- **Ayuda**: FAQ, seccion "Acerca de NexusAI" (version, descripcion, email de contacto, politica de privacidad).
+- **Ayuda**: FAQ con 8 preguntas (que es NexusAI, agentes, como empezar, proveedores, Atlas, seguridad, grupos, privacidad), enlace a politica de privacidad, seccion "Acerca de".
 
 ### OnboardingPage
 
-- Flujo guiado de primera configuracion en 7 pasos: bienvenida, disclaimer IA, seguridad, gateway, tema, voz y listo.
+- Flujo guiado de primera configuracion en 7 pasos: bienvenida, disclaimer IA, seguridad, proveedor de IA, tema, voz y listo.
 - **Disclaimer de IA**: Paso obligatorio donde el usuario acepta que NexusAI se conecta a servicios externos de IA. Incluye enlace a la politica de privacidad. La fecha de aceptacion se registra en el store.
+- **Selector de proveedor**: El usuario elige entre OpenAI, Groq (gratuito), OpenRouter (gratuito) o "Avanzado" (gateway WebSocket). Cada card muestra un badge de tier gratuito donde aplica, y un enlace para crear cuenta. Al seleccionar un proveedor, puede introducir su API key directamente.
 - Presentacion de funcionalidades principales.
-- Configuracion inicial del gateway.
 - Aviso de privacidad con enlace a la politica de privacidad en el paso final.
 
 ---
@@ -258,18 +268,20 @@ interface Agent {
   capabilities: AgentCapability[]; // Lista de capacidades
   skills: string[];              // Habilidades personalizadas
   quickTools: QuickTool[];       // Acciones rapidas
-  model: string;                 // Modelo IA (ej: "claude-3-opus", "gpt-4")
+  model: string;                 // Modelo IA (ej: "gpt-4o", "llama-3.3-70b")
   personality: string;           // Descripcion de personalidad
   color: string;                 // Color de marca (hex)
   systemPrompt?: string;         // Instrucciones del sistema personalizadas
   memory?: string;               // Memoria persistente para contexto
   responseLanguage?: string;     // Idioma de respuesta
-  maxContextMessages?: number;   // Limite de ventana de contexto
+  maxContextMessages?: number;   // Limite de ventana de contexto (default 50)
   muted: boolean;                // Notificaciones silenciadas
   blocked: boolean;              // Bloqueado
   installedPlugins: AgentPlugin[]; // Plugins instalados
-  endpoint?: string;             // Endpoint WebSocket propio (opcional)
+  endpoint?: string;             // Endpoint HTTP/WebSocket propio (opcional)
   endpointToken?: string;        // Token de autenticacion propio (opcional)
+  provider?: AIProviderType;     // Proveedor IA: 'openai' | 'groq' | 'openrouter'
+  providerModel?: string;        // ID del modelo del proveedor seleccionado
   config: AgentConfig;           // Configuracion avanzada
 }
 ```
@@ -339,7 +351,116 @@ interface AgentConfig {
 
 ---
 
-## 6. Conversaciones y Mensajes
+## 6. Proveedores de IA Nativos
+
+### Que son los proveedores
+
+NexusAI permite conectar directamente con APIs de inteligencia artificial compatibles con el formato OpenAI. El usuario solo necesita una API key para empezar a chatear con sus agentes. Tres proveedores estan soportados de forma nativa:
+
+| Proveedor | Modelos disponibles | Tier gratuito |
+|---|---|---|
+| **OpenAI** | GPT-4.1 Nano, GPT-4.1 Mini, GPT-4o Mini, GPT-4o | No |
+| **Groq** | Llama 3.3 70B, Llama 3.1 8B, Gemma 2 9B, Mixtral 8x7B | Si (todos los modelos) |
+| **OpenRouter** | Gemini 2.0 Flash, Llama 3.3 70B, Mistral Small 3.1 | Si (modelos marcados como free) |
+
+### Arquitectura
+
+Todos los proveedores comparten la misma API OpenAI-compatible (`/v1/chat/completions`), lo que permite usar un unico cliente generico (`ProviderService.ts`) para los tres.
+
+```
+src/
+  types/provider.ts              # Tipos: AIProviderType, ProviderModel, ProviderDef, PROVIDER_REGISTRY
+  services/providers/
+    ProviderService.ts           # Cliente generico SSE + test de key + buildMessagesArray
+  stores/useProviderStore.ts     # Store de claves API (cifradas con obfuscate/deobfuscate)
+  components/settings/
+    ProvidersConfig.tsx           # UI de configuracion de proveedores en Settings
+```
+
+### Registro de proveedores (`PROVIDER_REGISTRY`)
+
+Cada proveedor se define como un `ProviderDef`:
+
+```typescript
+interface ProviderDef {
+  id: AIProviderType;           // 'openai' | 'groq' | 'openrouter'
+  name: string;                 // Nombre visible
+  baseUrl: string;              // URL del endpoint de chat completions
+  models: ProviderModel[];      // Catalogo de modelos
+  extraHeaders?: Record<string, string>; // Headers adicionales (OpenRouter usa HTTP-Referer y X-Title)
+}
+
+interface ProviderModel {
+  id: string;                   // ID del modelo (ej: 'gpt-4o', 'llama-3.3-70b-versatile')
+  name: string;                 // Nombre visible
+  free: boolean;                // Si el modelo es gratuito
+  contextWindow: number;        // Tamano de la ventana de contexto en tokens
+}
+```
+
+### URLs de registro (`PROVIDER_SIGNUP_URLS`)
+
+Mapa centralizado de URLs de registro para cada proveedor, usado en AgentCreator, Onboarding y Settings:
+
+```typescript
+const PROVIDER_SIGNUP_URLS: Record<AIProviderType, string> = {
+  groq: 'https://console.groq.com',
+  openrouter: 'https://openrouter.ai/keys',
+  openai: 'https://platform.openai.com/api-keys',
+};
+```
+
+### Almacenamiento de claves (`useProviderStore`)
+
+- Store Zustand con persistencia en `localStorage` (clave: `nexus-providers`).
+- Las claves API se cifran con `obfuscate()` al guardar y se descifran con `deobfuscate()` al leer.
+- Operaciones: `setKey()`, `getKey()`, `hasKey()`, `clearKey()`.
+
+### Servicio de envio (`ProviderService.ts`)
+
+**`sendProviderMessage()`**: Envia mensajes via SSE (Server-Sent Events) streaming.
+- Construye headers con `Authorization: Bearer <key>` + headers extra del proveedor.
+- Envia `POST` con `stream: true` al `baseUrl` del proveedor.
+- Lee la respuesta como SSE: parsea lineas `data: {...}` y acumula deltas de contenido.
+- Llama a `onChunk(accumulated)` con cada delta para actualizar la UI en tiempo real.
+- Maneja errores: 401 (INVALID_KEY), 429 (RATE_LIMIT con Retry-After), timeout (120s).
+
+**`testProviderKey()`**: Verifica si una API key es valida haciendo `GET /v1/models`.
+
+**`buildMessagesArray()`**: Construye el array de mensajes para la API a partir del agente y el historial:
+1. System prompt del agente (si existe).
+2. Memoria/notas persistentes (si existen).
+3. Instruccion de idioma de respuesta (si no es 'auto').
+4. Ultimos N mensajes del historial (N = `maxContextMessages`, default 50).
+
+### Enrutamiento de mensajes (4 niveles)
+
+Cuando el usuario envia un mensaje, el sistema busca la ruta optima en orden de prioridad:
+
+1. **Demo**: Si el agente es Atlas y no tiene proveedor configurado → `DemoService.getDemoResponse()`.
+2. **Provider API**: Si el agente tiene `provider` y `providerModel` y existe una key → `sendProviderMessage()`.
+3. **Endpoint propio**: Si el agente tiene `endpoint` → HTTP POST al endpoint.
+4. **WebSocket Gateway**: Si hay gateway conectado → envio via WebSocket.
+5. **Fallback**: Respuesta de error si ninguna ruta esta disponible.
+
+### Auto-sincronizacion de proveedores
+
+En `App.tsx`, un `useEffect` suscrito a `useProviderStore` sincroniza automaticamente los agentes: cuando el usuario anade o elimina una key de proveedor, los agentes que usan ese proveedor se actualizan en el store de agentes.
+
+### Configuracion en Settings
+
+La seccion "Proveedores IA" en SettingsPage muestra una card por proveedor con:
+- Icono y nombre del proveedor con badge de tier gratuito.
+- Estado de la key (configurada / no configurada).
+- Enlace "Crear cuenta gratis" cuando no hay key (apunta a `PROVIDER_SIGNUP_URLS`).
+- Input de API key con toggle de visibilidad (ojo abierto/cerrado).
+- Boton "Probar" que llama a `testProviderKey()`.
+- Boton "Limpiar" para eliminar la key.
+- Lista de modelos disponibles con badge "gratis" donde aplica.
+
+---
+
+## 7. Conversaciones y Mensajes
 
 ### Modelo de conversacion
 
@@ -416,7 +537,7 @@ interface ToolCall {
 
 ---
 
-## 7. Contenido Rico (Protocolo nexus:)
+## 8. Contenido Rico (Protocolo nexus:)
 
 NexusAI tiene un sistema unico de contenido interactivo. Los agentes pueden enviar bloques especiales dentro del markdown que se renderizan como componentes UI interactivos.
 
@@ -714,7 +835,7 @@ Cuando el usuario interactua con un bloque rico (pulsa un boton, envia un formul
 
 ---
 
-## 8. Chats de Grupo
+## 9. Chats de Grupo
 
 ### Que son los grupos
 
@@ -750,7 +871,7 @@ interface AgentGroup {
 
 ---
 
-## 9. Sistema de Voz (STT/TTS)
+## 10. Sistema de Voz (STT/TTS)
 
 ### Reconocimiento de voz (Speech-to-Text)
 
@@ -800,7 +921,7 @@ interface AgentGroup {
 
 ---
 
-## 10. Manejo de Media
+## 11. Manejo de Media
 
 ### Imagenes
 
@@ -833,7 +954,7 @@ Cada tipo de archivo muestra un icono apropiado: Image, Video, Music, FileText, 
 
 ---
 
-## 11. Gateway y WebSocket
+## 12. Gateway y WebSocket
 
 ### Que es el Gateway
 
@@ -930,7 +1051,7 @@ Ademas del gateway global, cada agente puede tener su propio endpoint y token de
 
 ---
 
-## 12. Seguridad y Autenticacion
+## 13. Seguridad y Autenticacion
 
 ### PIN de acceso
 
@@ -970,8 +1091,9 @@ Ademas del gateway global, cada agente puede tener su propio endpoint y token de
 
 ### Ofuscacion de tokens
 
-- Las API keys (ElevenLabs, OpenAI, Whisper) se ofuscan con XOR antes de guardar en localStorage.
-- El token del gateway tambien se ofusca.
+- Las claves API de proveedores IA (OpenAI, Groq, OpenRouter) se ofuscan con XOR via `obfuscate()`/`deobfuscate()` antes de guardar en localStorage (`nexus-providers`).
+- Las API keys de servicios de voz (ElevenLabs, Whisper) tambien se ofuscan.
+- El token del gateway se ofusca de la misma forma.
 - No es cifrado militar, pero previene lectura casual en DevTools.
 
 ### Historial de sesiones
@@ -992,7 +1114,7 @@ Se registran todos los eventos de seguridad:
 
 ---
 
-## 13. Ajustes y Personalizacion
+## 14. Ajustes y Personalizacion
 
 ### Gateway
 
@@ -1054,7 +1176,7 @@ Se registran todos los eventos de seguridad:
 
 ---
 
-## 14. Temas y Apariencia
+## 15. Temas y Apariencia
 
 ### Temas disponibles
 
@@ -1094,7 +1216,7 @@ El usuario puede sobreescribir cualquier color del tema:
 
 ---
 
-## 15. Notificaciones
+## 16. Notificaciones
 
 ### Funcionamiento
 
@@ -1130,7 +1252,7 @@ El usuario puede sobreescribir cualquier color del tema:
 
 ---
 
-## 16. Almacenamiento de Datos
+## 17. Almacenamiento de Datos
 
 ### localStorage (Zustand Stores)
 
@@ -1143,6 +1265,7 @@ El usuario puede sobreescribir cualquier color del tema:
 | `nexus-settings` | Preferencias del usuario y API keys (ofuscadas) |
 | `nexus-auth` | Hash del PIN, salt, biometria, historial |
 | `nexus-gateway` | Configuracion del gateway y token (ofuscado) |
+| `nexus-providers` | Claves API de proveedores IA (ofuscadas con obfuscate/deobfuscate) |
 | `nexus-data-version` | Version de migracion de datos |
 | `nexus-recent-commands` | Historial de paleta de comandos |
 
@@ -1159,7 +1282,7 @@ Cada store tiene un numero de version y una funcion `migrate` que se ejecuta aut
 
 ---
 
-## 17. Copia de Seguridad y Restauracion
+## 18. Copia de Seguridad y Restauracion
 
 ### Exportar
 
@@ -1186,7 +1309,8 @@ interface BackupPayload {
     'nexus-groups': {...},
     'nexus-settings': {...},
     'nexus-auth': {...},
-    'nexus-gateway': {...}
+    'nexus-gateway': {...},
+    'nexus-providers': {...}
   };
   indexedDB: {
     messages: [...],
@@ -1210,7 +1334,7 @@ interface BackupPayload {
 
 ---
 
-## 18. Sistema de Migracion de Datos
+## 19. Sistema de Migracion de Datos
 
 ### Proposito
 
@@ -1245,7 +1369,7 @@ const migrations = {
 
 ---
 
-## 19. Gestion de Tareas
+## 20. Gestion de Tareas
 
 ### Modelo de tarea
 
@@ -1302,7 +1426,7 @@ interface SubTask {
 
 ---
 
-## 20. Atajos de Teclado y Paleta de Comandos
+## 21. Atajos de Teclado y Paleta de Comandos
 
 ### Atajos globales
 
@@ -1333,7 +1457,7 @@ interface SubTask {
 
 ---
 
-## 21. Internacionalizacion (i18n)
+## 22. Internacionalizacion (i18n)
 
 ### Idiomas soportados (30)
 
@@ -1382,7 +1506,7 @@ interface SubTask {
 
 ---
 
-## 22. Capacitor y Funciones Nativas
+## 23. Capacitor y Funciones Nativas
 
 ### Plataformas
 
@@ -1430,7 +1554,7 @@ interface SubTask {
 
 ---
 
-## 23. Rendimiento y Optimizacion
+## 24. Rendimiento y Optimizacion
 
 ### Code Splitting
 
@@ -1464,7 +1588,7 @@ interface SubTask {
 
 ---
 
-## 24. Flujos de Uso
+## 25. Flujos de Uso
 
 ### Flujo 1: Primera vez del usuario
 
@@ -1472,22 +1596,23 @@ interface SubTask {
 2. Bienvenida y presentacion.
 3. **Disclaimer de IA**: El usuario acepta que la app se conecta a servicios externos de IA.
 4. Configuracion de seguridad (PIN opcional).
-5. Configuracion del gateway (URL + token).
+5. **Selector de proveedor de IA**: Elige OpenAI, Groq (gratis), OpenRouter (gratis) o Avanzado (gateway). Introduce API key si elige un proveedor.
 6. Seleccion de tema.
 7. Configuracion de voz.
 8. Pantalla de "Listo" con aviso de privacidad.
-9. Redireccion a HomePage con el **agente demo Atlas** precargado.
-10. Si no hay agentes reales, Atlas muestra las funcionalidades con contenido rico interactivo.
+9. Redireccion a HomePage con el **agente Atlas** precargado.
+10. Atlas usa respuestas demo si no hay proveedor configurado, o IA real si se configuro una key.
 
 ### Flujo 2: Crear y chatear con un agente
 
 1. Desde HomePage, pulsar "+" para crear agente.
-2. Configurar: nombre, rol, avatar, modelo, capacidades, personalidad.
-3. Guardar -> El agente aparece en la lista.
-4. Pulsar el agente -> AgentPage.
-5. Escribir un mensaje -> Se envia via WebSocket al gateway.
-6. El agente responde -> El mensaje aparece en el chat.
-7. Si el agente envia contenido rico, se renderiza interactivamente.
+2. Configurar: nombre, rol, avatar, proveedor, modelo, capacidades, personalidad.
+3. Si el proveedor requiere API key y no esta configurada, se muestra aviso con enlace para obtenerla.
+4. Guardar -> El agente aparece en la lista.
+5. Pulsar el agente -> AgentPage.
+6. Escribir un mensaje -> Se envia via Provider API (HTTPS+SSE), endpoint propio o WebSocket segun la configuracion.
+7. El agente responde en streaming -> El mensaje aparece progresivamente en el chat.
+8. Si el agente envia contenido rico, se renderiza interactivamente.
 
 ### Flujo 3: Chat de grupo
 
@@ -1530,23 +1655,38 @@ interface SubTask {
 
 ---
 
-## 25. Modo Demo
+## 26. Modo Demo y Atlas
 
 ### Proposito
 
-El modo demo permite que los revisores de Google Play Store y App Store prueben la aplicacion sin necesidad de configurar un servidor gateway real. Tambien sirve como tutorial interactivo para nuevos usuarios.
+El modo demo permite que los revisores de Google Play Store y App Store prueben la aplicacion sin necesidad de configurar un servidor gateway real ni una API key. Tambien sirve como tutorial interactivo para nuevos usuarios.
 
 ### Agente Atlas
 
-Al iniciar la app por primera vez (sin agentes existentes), se crea automaticamente un agente demo llamado **Atlas**:
+Al iniciar la app por primera vez (sin agentes existentes), se crea automaticamente un agente permanente llamado **Atlas**:
 
 - **Nombre**: Atlas
 - **Rol**: Asistente General
-- **Modelo**: demo (sin conexion a servidor)
+- **Modelo**: demo (sin conexion a servidor por defecto)
 - **Avatar**: bot-nexus (SVG predefinido)
 - **Color**: #6366f1 (indigo)
 - **Capacidades**: text, voice, code, tasks, files
 - **Skills**: Respuestas ricas, Tablas, Formularios, Progreso
+
+**Atlas es permanente**: no se elimina al conectar un gateway o configurar un proveedor. Es el agente siempre disponible de la app.
+
+### Comportamiento inteligente de Atlas
+
+Atlas cambia automaticamente su modo de respuesta segun la configuracion del usuario:
+
+```typescript
+const useDemoMode = isDemoAgent(agent.id) && !agent.provider;
+```
+
+- **Sin proveedor configurado**: Atlas usa `DemoService.getDemoResponse()` (respuestas locales simuladas con contenido rico).
+- **Con proveedor configurado**: Atlas usa la API del proveedor (OpenAI/Groq/OpenRouter) para generar respuestas reales via streaming SSE.
+
+Esto permite que el usuario empiece con Atlas en modo demo y, al configurar un proveedor en Settings, Atlas pase automaticamente a usar IA real sin necesidad de crear un agente nuevo.
 
 ### Servicio de demo (`DemoService.ts`)
 
@@ -1554,7 +1694,7 @@ Al iniciar la app por primera vez (sin agentes existentes), se crea automaticame
 - `createDemoTasks()`: Crea 2 tareas demo (configurar gateway y explorar funcionalidades).
 - `getDemoResponse(input)`: Motor de respuestas basado en patrones regex que devuelve contenido rico.
 - `createDemoWelcomeMessage()`: Mensaje de bienvenida con botones de accion.
-- `isDemoAgent(id)`: Comprueba si un agente es el demo.
+- `isDemoAgent(id)`: Comprueba si un agente es el demo (`id === 'demo-atlas'`).
 
 ### Respuestas demo disponibles
 
@@ -1571,17 +1711,10 @@ Al iniciar la app por primera vez (sin agentes existentes), se crea automaticame
 
 ### Comportamiento en el chat
 
-- **Banner demo**: Barra amarilla en la parte superior del chat que indica "Modo Demo" con boton "Conectar" que lleva a Ajustes.
-- **Streaming simulado**: Las respuestas se muestran palabra a palabra (25-50ms por palabra) imitando el streaming real.
+- **Banner demo**: Barra amarilla en la parte superior del chat que indica "Modo Demo" con boton "Conectar" que lleva a Ajustes. Solo se muestra cuando Atlas esta en modo demo (sin proveedor).
+- **Streaming simulado**: Las respuestas demo se muestran palabra a palabra (25-50ms por palabra) imitando el streaming real.
 - **Typing simulado**: Antes de cada respuesta hay un delay (200-400ms) y un indicador de "escribiendo" (800-1800ms).
 - **Contenido rico**: Las respuestas incluyen bloques `nexus:` que se renderizan como componentes interactivos.
-
-### Auto-desactivacion
-
-Cuando el usuario conecta un gateway real (estado `connected` en `useGateway`):
-- El agente Atlas se elimina automaticamente del store de agentes.
-- Las tareas demo (2 tareas) se eliminan del store de tareas.
-- El usuario pasa a usar agentes reales sin residuos del modo demo.
 
 ### Tareas demo
 
@@ -1592,7 +1725,105 @@ Se crean 2 tareas asociadas a Atlas:
 
 ---
 
-## 26. Accesibilidad
+## 27. Guia de Ayuda y Politica de Privacidad
+
+### Guia de Ayuda (HelpGuide)
+
+Accesible desde **Ajustes > Ayuda**, muestra un modal con FAQ en formato acordeon. Contiene 8 preguntas frecuentes:
+
+| # | Clave i18n | Icono | Tema |
+|---|---|---|---|
+| 1 | `faq.whatIs` | Zap | Que es NexusAI |
+| 2 | `faq.whatAgent` | Bot | Que es un agente de IA |
+| 3 | `faq.howConnect` | Sparkles | Como empezar (proveedores gratuitos vs gateway) |
+| 4 | `faq.providers` | Cpu | Que son los proveedores de IA |
+| 5 | `faq.atlas` | Bot | Que es Atlas y su comportamiento inteligente |
+| 6 | `faq.security` | Shield | Seguridad y cifrado |
+| 7 | `faq.groups` | Users | Chats de grupo |
+| 8 | `faq.privacy` | FileText | Politica de privacidad |
+
+El footer del modal incluye el texto de version a la izquierda y un enlace directo a la politica de privacidad online a la derecha (con icono ExternalLink).
+
+### Politica de Privacidad
+
+**Archivo local**: `store/privacy-policy.html` — HTML simple con las 10 secciones de privacidad.
+
+**Pagina publica**: `store/index.html` — Pagina completa para GitHub Pages con:
+- Diseno oscuro (#0a0a0f fondo, #863bff acentos purpura).
+- Selector de idioma ES/EN en el header (deteccion automatica del idioma del navegador).
+- Badge de version "Version 1.0.0".
+- Contenido completo en espanol e ingles (10 secciones).
+- Seccion destacada "NO recopila datos personales".
+- Caja de contacto con email nexusai.app@proton.me.
+- Diseno responsive (breakpoint 600px).
+- Conmutacion de idioma via CSS (clases `show-es`/`show-en` en body).
+
+**URL publica**: `https://salvatds.github.io/nexusai-privacy`
+
+**Referencias en la app**:
+- HelpGuide: enlace en el footer del modal.
+- OnboardingPage: enlace en el paso del disclaimer de IA y en el paso final.
+- SettingsPage: enlace en la seccion "Acerca de".
+
+---
+
+## 28. Build de Produccion
+
+### Requisitos
+
+| Componente | Version | Ubicacion |
+|---|---|---|
+| JDK | 21 (Temurin) | `~/jdk-21/jdk-21.0.10+7/` |
+| Android SDK | Platform 36, Build-tools 36 | `~/Android/Sdk/` |
+| Keystore | JKS, RSA 2048, validez 10000 dias | `nexusai-release.jks` (raiz del proyecto) |
+
+### Archivos de configuracion
+
+**`android/keystore.properties`** (NO versionado):
+```properties
+storeFile=../../nexusai-release.jks
+storePassword=<contraseña>
+keyAlias=nexusai
+keyPassword=<contraseña>
+```
+
+**`android/local.properties`** (NO versionado):
+```properties
+sdk.dir=C:\\Users\\<usuario>\\Android\\Sdk
+```
+
+### Comandos de build
+
+```bash
+# 1. Build de produccion con Vite
+npm run build:android
+
+# 2. Sincronizar con Capacitor
+npx cap sync android
+
+# 3. Generar AAB firmado
+cd android
+JAVA_HOME="$HOME/jdk-21/jdk-21.0.10+7" ./gradlew bundleRelease
+```
+
+### Output
+
+El archivo AAB firmado se genera en:
+```
+android/app/build/outputs/bundle/release/app-release.aab
+```
+
+Este archivo es el que se sube a Google Play Console para publicacion.
+
+### Notas
+
+- El keystore (`nexusai-release.jks`) y `android/keystore.properties` estan en `.gitignore`.
+- `storeFile` en keystore.properties se resuelve relativo a `android/app/`, por eso usa `../../` para llegar a la raiz del proyecto.
+- Capacitor 8 requiere JDK 21. JDK 17 no es suficiente (error `invalid source release: 21`).
+
+---
+
+## 29. Accesibilidad
 
 ### Mejoras implementadas
 
@@ -1611,7 +1842,7 @@ Se crean 2 tareas asociadas a Atlas:
 
 ---
 
-## 27. Posibilidades y Extensiones Futuras
+## 30. Posibilidades y Extensiones Futuras
 
 ### Integraciones listas para implementar
 
@@ -1661,13 +1892,16 @@ Se crean 2 tareas asociadas a Atlas:
 
 NexusAI es una aplicacion completa y robusta de mensajeria con agentes de IA que ofrece:
 
-- **Modo demo integrado** con agente Atlas para explorar la app sin servidor
-- **Comunicacion en tiempo real** via WebSocket con reconexion automatica
+- **3 proveedores de IA nativos** (OpenAI, Groq, OpenRouter) con streaming SSE y modelos gratuitos
+- **Enrutamiento inteligente de mensajes** con 4 niveles de prioridad (Demo → Provider API → Endpoint → WebSocket)
+- **Agente Atlas permanente** que auto-detecta si usar respuestas demo o IA real segun la configuracion
+- **Comunicacion en tiempo real** via Provider API (HTTPS+SSE) o WebSocket con reconexion automatica
 - **14 tipos de contenido interactivo** mediante el protocolo nexus: (con fallback para mapas)
 - **Sistema de voz completo** con STT/TTS y multiples proveedores
-- **Seguridad avanzada** con PIN (PBKDF2), cifrado AES-256-GCM y biometria
+- **Seguridad avanzada** con PIN (PBKDF2), cifrado AES-256-GCM, claves API ofuscadas y biometria
 - **Disclaimer de IA** con consentimiento explicito en onboarding
-- **Politica de privacidad** accesible desde Ajustes y Onboarding
+- **Politica de privacidad** bilingue (ES/EN) en GitHub Pages con enlace desde la app
+- **Guia de ayuda** con 8 FAQs cubriendo proveedores, Atlas, grupos y privacidad
 - **30 idiomas** con deteccion automatica
 - **3 temas visuales** con personalizacion completa de colores
 - **Gestion de tareas** con prioridades, subtareas y sincronizacion
@@ -1676,8 +1910,9 @@ NexusAI es una aplicacion completa y robusta de mensajeria con agentes de IA que
 - **Eliminacion completa de datos** accesible desde multiples puntos
 - **Migracion de datos** automatica entre versiones
 - **Accesibilidad** con aria-labels, navegacion semantica y roles ARIA
-- **Seccion "Acerca de"** con version, contacto y politica de privacidad
+- **Build de produccion** con keystore firmado, JDK 21 y AAB para Google Play
 - **Soporte nativo** para Android e iOS via Capacitor
 - **PWA** instalable desde el navegador
 - **Paleta de comandos** y atajos de teclado
 - **Arquitectura offline-first** con almacenamiento local completo
+- **Enlaces de registro de proveedores** en AgentCreator, Onboarding y Settings para facilitar el acceso a usuarios no tecnicos

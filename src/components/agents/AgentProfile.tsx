@@ -1,11 +1,12 @@
 import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Pencil, Trash2, ChevronDown, ChevronUp, AlertTriangle, Check, VolumeX, Volume2, Ban, Shield, Camera, Plug, ToggleLeft, ToggleRight } from 'lucide-react';
+import { X, Pencil, Trash2, ChevronDown, ChevronUp, AlertTriangle, Check, VolumeX, Volume2, Ban, Shield, Camera, Plug, ToggleLeft, ToggleRight, Cpu } from 'lucide-react';
 import type { Agent, QuickTool } from '@/types/agent';
 import { AgentIcon } from './AgentIcon';
 import { Button } from '@/components/common/Button';
 import { useAgentStore } from '@/stores/useAgentStore';
 import { useTranslation } from '@/config/i18n';
+import { PROVIDER_REGISTRY } from '@/types/provider';
 
 interface AgentProfileProps {
   agent: Agent;
@@ -88,6 +89,7 @@ export function AgentProfile({ agent, onClose }: AgentProfileProps) {
         <div className="flex justify-end p-3">
           <button
             onClick={onClose}
+            aria-label={t('common.close')}
             className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors cursor-pointer"
           >
             <X size={18} />
@@ -107,6 +109,7 @@ export function AgentProfile({ agent, onClose }: AgentProfileProps) {
           />
           <button
             onClick={() => setShowAvatarPicker(!showAvatarPicker)}
+            aria-label={t('agent.profileImage')}
             className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
           >
             <Camera size={24} className="text-white" />
@@ -200,7 +203,7 @@ export function AgentProfile({ agent, onClose }: AgentProfileProps) {
                 onKeyDown={(e) => e.key === 'Enter' && saveName()}
                 className="bg-[var(--surface-hover)] border border-[var(--border-default)] rounded-lg px-3 py-1 text-lg font-bold text-[var(--text-primary)] uppercase tracking-wide text-center focus:outline-none focus:ring-1 focus:ring-[var(--accent-primary)]"
               />
-              <button onClick={saveName} className="p-1 text-emerald-400 cursor-pointer">
+              <button onClick={saveName} aria-label={t('common.save')} className="p-1 text-emerald-400 cursor-pointer">
                 <Check size={16} />
               </button>
             </div>
@@ -219,11 +222,22 @@ export function AgentProfile({ agent, onClose }: AgentProfileProps) {
           {agent.role && (
             <p className="text-sm text-[var(--text-secondary)] mt-1">{agent.role}</p>
           )}
-          {agent.endpoint && (
+          {agent.provider && PROVIDER_REGISTRY[agent.provider] ? (
+            <div className="flex items-center gap-1.5 mt-1">
+              <Cpu size={11} className="text-[var(--accent-primary)]" />
+              <span className="text-[10px] text-[var(--text-muted)]">
+                {PROVIDER_REGISTRY[agent.provider].name}
+              </span>
+              <span className="text-[10px] text-[var(--text-muted)] opacity-40">·</span>
+              <span className="text-[10px] text-[var(--text-muted)] font-mono opacity-60">
+                {PROVIDER_REGISTRY[agent.provider].models.find((m) => m.id === agent.providerModel)?.name || agent.providerModel}
+              </span>
+            </div>
+          ) : agent.endpoint ? (
             <p className="text-[10px] text-[var(--text-muted)] mt-1 font-mono opacity-60 truncate max-w-[260px]">
               {agent.endpoint}
             </p>
-          )}
+          ) : null}
           {agent.description && (
             <p className="text-xs text-[var(--text-muted)] mt-2 max-w-[280px]">{agent.description}</p>
           )}
@@ -296,6 +310,26 @@ export function AgentProfile({ agent, onClose }: AgentProfileProps) {
             className="w-full px-3 py-2.5 text-xs bg-[var(--bg-tertiary)] text-[var(--text-primary)] placeholder-[var(--text-muted)] border border-[var(--border-default)] rounded-xl focus:outline-none focus:border-[var(--accent-primary)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-primary)_15%,transparent)] transition-all resize-none"
           />
         </div>
+        {/* Provider model selector (only for provider-based agents) */}
+        {agent.provider && PROVIDER_REGISTRY[agent.provider] && (
+          <div>
+            <label className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider block mb-2">
+              {t('agents.connect.selectModel')}
+            </label>
+            <select
+              value={agent.providerModel || ''}
+              onChange={(e) => updateAgent(agent.id, { providerModel: e.target.value, model: e.target.value })}
+              className="w-full px-3 py-2 text-xs bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-default)] rounded-xl focus:outline-none focus:border-[var(--accent-primary)] transition-all cursor-pointer"
+            >
+              {PROVIDER_REGISTRY[agent.provider].models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}{m.free ? ` (${t('agents.connect.freeModel')})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         <div className="flex gap-3">
           <div className="flex-1">
             <label className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider block mb-2">
@@ -456,6 +490,7 @@ export function AgentProfile({ agent, onClose }: AgentProfileProps) {
                       <button
                         key={c}
                         onClick={() => handleColorChange(c)}
+                        aria-label={`${t('agent.color')}: ${c}`}
                         className={`w-7 h-7 rounded-full cursor-pointer transition-transform hover:scale-110 ${agent.color === c ? 'ring-2 ring-white ring-offset-2 ring-offset-[var(--bg-primary)]' : ''
                           }`}
                         style={{ backgroundColor: c }}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, ChevronDown, ChevronUp, HelpCircle, Wifi, Bot, Shield, MessageSquare, Zap } from 'lucide-react';
+import { X, ChevronDown, ChevronUp, HelpCircle, Bot, Shield, Zap, Cpu, Sparkles, Users, ExternalLink, FileText } from 'lucide-react';
 import { useTranslation } from '@/config/i18n';
 
 interface HelpGuideProps {
@@ -57,9 +57,12 @@ export function HelpGuide({ open, onClose }: HelpGuideProps) {
   const faqItems: FAQItem[] = [
     { questionKey: 'faq.whatIs.q', answerKey: 'faq.whatIs.a', icon: <Zap size={18} /> },
     { questionKey: 'faq.whatAgent.q', answerKey: 'faq.whatAgent.a', icon: <Bot size={18} /> },
-    { questionKey: 'faq.howConnect.q', answerKey: 'faq.howConnect.a', icon: <Wifi size={18} /> },
-    { questionKey: 'faq.gateway.q', answerKey: 'faq.gateway.a', icon: <MessageSquare size={18} /> },
+    { questionKey: 'faq.howConnect.q', answerKey: 'faq.howConnect.a', icon: <Sparkles size={18} /> },
+    { questionKey: 'faq.providers.q', answerKey: 'faq.providers.a', icon: <Cpu size={18} /> },
+    { questionKey: 'faq.atlas.q', answerKey: 'faq.atlas.a', icon: <Bot size={18} /> },
     { questionKey: 'faq.security.q', answerKey: 'faq.security.a', icon: <Shield size={18} /> },
+    { questionKey: 'faq.groups.q', answerKey: 'faq.groups.a', icon: <Users size={18} /> },
+    { questionKey: 'faq.privacy.q', answerKey: 'faq.privacy.a', icon: <FileText size={18} /> },
   ];
 
   if (!open) return null;
@@ -109,8 +112,17 @@ export function HelpGuide({ open, onClose }: HelpGuideProps) {
           </div>
 
           {/* Footer */}
-          <div className="px-5 py-3 border-t border-[var(--border-subtle)] text-center">
+          <div className="px-5 py-3 border-t border-[var(--border-subtle)] flex items-center justify-between">
             <p className="text-xs text-[var(--text-muted)]">{t('faq.footer')}</p>
+            <a
+              href="https://salvatds.github.io/nexusai-privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 text-xs text-[var(--accent-primary)] hover:underline"
+            >
+              <ExternalLink size={12} />
+              {t('faq.privacy.q')}
+            </a>
           </div>
         </motion.div>
       </motion.div>

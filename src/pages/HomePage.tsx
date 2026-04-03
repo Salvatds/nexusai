@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { MessageSquare, HelpCircle, Plus, Zap, Shield, Globe, Bot } from 'lucide-react';
+import { MessageSquare, HelpCircle, Plus, Zap, Shield, Globe, Bot, Users, CheckSquare } from 'lucide-react';
 import { useAgentStore } from '@/stores/useAgentStore';
+import { useTaskStore } from '@/stores/useTaskStore';
+import { useGroupStore } from '@/stores/useGroupStore';
+import { useGatewayStore } from '@/stores/useGatewayStore';
 import { useIsMobile } from '@/utils/responsive';
 import { AgentCard } from '@/components/agents/AgentCard';
 import { AgentCreator } from '@/components/agents/AgentCreator';
-import { EmptyState } from '@/components/common/EmptyState';
 import { HelpGuide } from '@/components/common/HelpGuide';
 import { useTranslation } from '@/config/i18n';
 
@@ -17,6 +19,7 @@ export default function HomePage() {
   const isMobile = useIsMobile();
   const [showHelp, setShowHelp] = useState(false);
   const [showCreator, setShowCreator] = useState(false);
+  const gatewayStatus = useGatewayStore((s) => s.status);
 
   const handleSelect = (agent: (typeof agents)[0]) => {
     selectAgent(agent.id);
@@ -137,14 +140,74 @@ export default function HomePage() {
   }
 
   // Desktop view
+  const onlineAgents = agents.filter((a) => a.status === 'online').length;
+  const taskCount = useTaskStore.getState().tasks.filter((t) => t.status !== 'completed').length;
+  const groupCount = useGroupStore.getState().groups.length;
+
   return (
-    <div className="flex-1 flex items-center justify-center">
+    <div className="flex-1 flex items-center justify-center p-8">
       {agents.length > 0 ? (
-        <EmptyState
-          icon={MessageSquare}
-          title={t('home.welcome')}
-          description={t('home.selectAgent')}
-        />
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-center max-w-lg"
+        >
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-[var(--accent-primary)]/15 to-[var(--accent-secondary)]/10 border border-[var(--border-subtle)] flex items-center justify-center mb-5">
+            <MessageSquare size={28} className="text-[var(--accent-primary)]" />
+          </div>
+          <h2 className="text-xl font-semibold text-[var(--text-primary)] mb-1">{t('home.welcome')}</h2>
+          <p className="text-sm text-[var(--text-secondary)] mb-6">{t('home.selectAgent')}</p>
+
+          {/* Quick stats */}
+          <div className="flex items-center justify-center gap-4 mb-6">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+              <Bot size={14} className="text-[var(--accent-primary)]" />
+              <span className="text-xs text-[var(--text-secondary)]">
+                <strong className="text-[var(--text-primary)]">{agents.length}</strong> {t('nav.agents').toLowerCase()}
+              </span>
+              {onlineAgents > 0 && (
+                <span className="flex items-center gap-1 text-xs text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  {onlineAgents}
+                </span>
+              )}
+            </div>
+            {groupCount > 0 && (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+                <Users size={14} className="text-[var(--accent-secondary)]" />
+                <span className="text-xs text-[var(--text-secondary)]">
+                  <strong className="text-[var(--text-primary)]">{groupCount}</strong> {t('nav.groups').toLowerCase()}
+                </span>
+              </div>
+            )}
+            {taskCount > 0 && (
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+                <CheckSquare size={14} className="text-[var(--accent-warning)]" />
+                <span className="text-xs text-[var(--text-secondary)]">
+                  <strong className="text-[var(--text-primary)]">{taskCount}</strong> {t('nav.tasks').toLowerCase()}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Gateway status hint */}
+          {gatewayStatus === 'disconnected' && (
+            <p className="text-xs text-[var(--text-muted)] mb-4">
+              {t('settings.gateway.disconnected')} &middot;{' '}
+              <button onClick={() => navigate('/settings')} className="text-[var(--accent-primary)] hover:underline cursor-pointer">
+                {t('nav.settings')}
+              </button>
+            </p>
+          )}
+
+          <button
+            onClick={() => setShowCreator(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--accent-primary)] text-white text-sm font-medium hover:brightness-110 transition-all cursor-pointer"
+          >
+            <Plus size={16} />
+            {t('home.connectFirst')}
+          </button>
+        </motion.div>
       ) : (
         <div className="text-center max-w-md px-8">
           <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-[var(--accent-primary)]/10 to-[var(--accent-secondary)]/10 border border-[var(--border-subtle)] flex items-center justify-center glow-pulse mb-6">

@@ -2,7 +2,6 @@ import { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Copy, Forward, Reply, Trash2, Info } from 'lucide-react';
 import type { Message } from '@/types/message';
-import { useMode } from '@/hooks/useMode';
 import { useTranslation } from '@/config/i18n';
 
 interface MessageActionsProps {
@@ -36,7 +35,6 @@ export default function MessageActions({
 }: MessageActionsProps) {
   const [visible, setVisible] = useState(false);
   const [tooltip, setTooltip] = useState<string | null>(null);
-  const { isAdvanced } = useMode();
 
   const t = useTranslation();
 
@@ -72,7 +70,7 @@ export default function MessageActions({
     { id: 'delete', icon: Trash2, label: t('message.delete'), onClick: () => onDelete?.(), danger: true },
   ];
 
-  const filtered = actions.filter((a) => !a.advancedOnly || isAdvanced);
+  const filtered = actions.filter((a) => !a.advancedOnly);
 
   return (
     <div

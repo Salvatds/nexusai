@@ -1,14 +1,33 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Link2, Shield, Plus, X, CheckCircle2, Loader2, XCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Link2, Shield, Plus, X, CheckCircle2, Loader2, XCircle, Cpu, Zap, Globe, Sparkles, Settings, ExternalLink } from 'lucide-react';
 import { Modal } from '@/components/common/Modal';
 import { Input } from '@/components/common/Input';
 import { Button } from '@/components/common/Button';
 import { Avatar } from '@/components/common/Avatar';
 import { useAgentStore } from '@/stores/useAgentStore';
+import { useProviderStore } from '@/stores/useProviderStore';
 import { useTranslation } from '@/config/i18n';
 import { testConnection, normalizeBaseUrl } from '@/services/openclaw';
+import { validateAgentName, validateDescription, validateEndpoint, stripHtml } from '@/utils/validation';
+import { PROVIDER_REGISTRY, PROVIDER_SIGNUP_URLS, type AIProviderType } from '@/types/provider';
 import type { Agent, QuickTool } from '@/types/agent';
+
+type ConnectionMode = 'provider' | 'endpoint';
+
+const PROVIDER_ORDER: AIProviderType[] = ['openai', 'groq', 'openrouter'];
+
+const PROVIDER_ICONS: Record<AIProviderType, React.ReactNode> = {
+  openai: <Sparkles size={18} />,
+  groq: <Zap size={18} />,
+  openrouter: <Globe size={18} />,
+};
+
+const PROVIDER_COLORS: Record<AIProviderType, string> = {
+  openai: 'from-emerald-500 to-teal-600',
+  groq: 'from-orange-500 to-amber-600',
+  openrouter: 'from-violet-500 to-purple-600',
+};
 
 interface AgentConnectorProps {
   open: boolean;
@@ -29,9 +48,19 @@ const colorOptions = [
 export function AgentCreator({ open, onClose }: AgentConnectorProps) {
   const t = useTranslation();
   const addAgent = useAgentStore((s) => s.addAgent);
+  const hasKey = useProviderStore((s) => s.hasKey);
   const [step, setStep] = useState(0);
 
-  // Step 1: Connection
+  // Step 0: Connection mode — auto-detect first provider with a key
+  const [connectionMode, setConnectionMode] = useState<ConnectionMode>('provider');
+  const [selectedProvider, setSelectedProvider] = useState<AIProviderType | null>(() => {
+    const store = useProviderStore.getState();
+    for (const id of PROVIDER_ORDER) { if (store.hasKey(id)) return id; }
+    return null;
+  });
+  const [selectedModel, setSelectedModel] = useState('');
+
+  // Step 0 (endpoint mode): Connection
   const [endpoint, setEndpoint] = useState('');
   const [endpointToken, setEndpointToken] = useState('');
   const [testStatus, setTestStatus] = useState<'idle' | 'testing' | 'ok' | 'error'>('idle');
@@ -67,10 +96,43 @@ export function AgentCreator({ open, onClose }: AgentConnectorProps) {
 
   const totalSteps = 3;
 
+  const [validationError, setValidationError] = useState('');
+
   const canProceed = () => {
-    if (step === 0) return endpoint.trim().length > 0;
-    if (step === 1) return name.trim().length > 0;
+    if (step === 0) {
+      if (connectionMode === 'provider') {
+        return Boolean(selectedProvider && selectedModel && hasKey(selectedProvider));
+      }
+      return validateEndpoint(endpoint).valid;
+    }
+    if (step === 1) return validateAgentName(name).valid;
     if (step === 2) return true;
+    return true;
+  };
+
+  const validateStep = (): boolean => {
+    if (step === 0) {
+      if (connectionMode === 'provider') {
+        if (!selectedProvider || !selectedModel) {
+          setValidationError(t('agents.connect.selectModel'));
+          return false;
+        }
+        if (!hasKey(selectedProvider)) {
+          setValidationError(t('agents.connect.noApiKey'));
+          return false;
+        }
+      } else {
+        const result = validateEndpoint(endpoint);
+        if (!result.valid) { setValidationError(t(result.error!)); return false; }
+      }
+    }
+    if (step === 1) {
+      const nameResult = validateAgentName(name);
+      if (!nameResult.valid) { setValidationError(t(nameResult.error!)); return false; }
+      const descResult = validateDescription(description);
+      if (!descResult.valid) { setValidationError(t(descResult.error!)); return false; }
+    }
+    setValidationError('');
     return true;
   };
 
@@ -99,17 +161,19 @@ export function AgentCreator({ open, onClose }: AgentConnectorProps) {
   };
 
   const handleConnect = () => {
+    if (!validateStep()) return;
+    const isProvider = connectionMode === 'provider';
     const agent: Agent = {
       id: crypto.randomUUID(),
-      name: name.trim(),
-      role: role.trim() || t('agents.connect.defaultRole'),
+      name: stripHtml(name.trim()),
+      role: stripHtml(role.trim()) || t('agents.connect.defaultRole'),
       avatar,
-      description: description.trim() || t('agents.connect.defaultDesc'),
+      description: stripHtml(description.trim()) || t('agents.connect.defaultDesc'),
       status: 'offline',
       capabilities: ['text'],
       skills,
       quickTools,
-      model: 'custom',
+      model: isProvider ? selectedModel : 'custom',
       personality: '',
       color,
       unreadCount: 0,
@@ -117,8 +181,10 @@ export function AgentCreator({ open, onClose }: AgentConnectorProps) {
       blocked: false,
       installedPlugins: [],
       gatewaySession: '',
-      endpoint: endpoint.trim(),
-      endpointToken: endpointToken.trim() || undefined,
+      endpoint: isProvider ? '' : endpoint.trim(),
+      endpointToken: isProvider ? undefined : (endpointToken.trim() || undefined),
+      provider: isProvider ? selectedProvider! : undefined,
+      providerModel: isProvider ? selectedModel : undefined,
       config: {
         temperature: 0.7,
         maxTokens: 4096,
@@ -135,6 +201,13 @@ export function AgentCreator({ open, onClose }: AgentConnectorProps) {
 
   const resetForm = () => {
     setStep(0);
+    setConnectionMode('provider');
+    // Re-detect first provider with a configured key
+    const store = useProviderStore.getState();
+    let autoProvider: AIProviderType | null = null;
+    for (const id of PROVIDER_ORDER) { if (store.hasKey(id)) { autoProvider = id; break; } }
+    setSelectedProvider(autoProvider);
+    setSelectedModel('');
     setEndpoint('');
     setEndpointToken('');
     setName('');
@@ -191,60 +264,184 @@ export function AgentCreator({ open, onClose }: AgentConnectorProps) {
             {/* Step 1: Connection */}
             {step === 0 && (
               <div className="flex flex-col gap-4">
-                <div className="p-3 bg-[var(--bg-tertiary)] rounded-[var(--radius-md)] text-xs text-[var(--text-secondary)] space-y-1.5">
-                  <p><strong className="text-[var(--text-primary)]">{t('agents.connect.where')}</strong></p>
-                  <p>{t('agents.connect.whereDesc')}</p>
+                {/* Tab switcher */}
+                <div className="flex rounded-lg bg-[var(--bg-tertiary)] p-1 gap-1">
+                  <button
+                    onClick={() => setConnectionMode('provider')}
+                    className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      connectionMode === 'provider'
+                        ? 'bg-[var(--accent-primary)] text-white'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Cpu size={14} />
+                    {t('agents.connect.modeProvider')}
+                  </button>
+                  <button
+                    onClick={() => setConnectionMode('endpoint')}
+                    className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      connectionMode === 'endpoint'
+                        ? 'bg-[var(--accent-primary)] text-white'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <Link2 size={14} />
+                    {t('agents.connect.modeEndpoint')}
+                  </button>
                 </div>
-                <Input
-                  label={t('agents.connect.url')}
-                  placeholder="192.168.1.50:18789"
-                  value={endpoint}
-                  onChange={(e) => { setEndpoint(e.target.value); setTestStatus('idle'); }}
-                  autoFocus
-                />
-                <Input
-                  label={t('agents.connect.token')}
-                  type="password"
-                  placeholder={t('agents.connect.tokenPlaceholder')}
-                  value={endpointToken}
-                  onChange={(e) => { setEndpointToken(e.target.value); setTestStatus('idle'); }}
-                />
 
-                {/* Test connection button + status */}
-                <Button
-                  variant="secondary"
-                  onClick={handleTest}
-                  loading={testStatus === 'testing'}
-                  disabled={!endpoint.trim() || testStatus === 'testing'}
-                  className="w-full"
-                >
-                  {testStatus === 'ok' ? (
-                    <span className="flex items-center gap-2 text-emerald-400"><CheckCircle2 size={16} /> {t('gateway.connect')} ✓</span>
-                  ) : testStatus === 'error' ? (
-                    <span className="flex items-center gap-2 text-red-400"><XCircle size={16} /> {t('gateway.connect')}</span>
-                  ) : testStatus === 'testing' ? (
-                    <span className="flex items-center gap-2"><Loader2 size={16} className="animate-spin" /> ...</span>
-                  ) : (
-                    t('settings.gateway.test')
-                  )}
-                </Button>
+                {connectionMode === 'provider' ? (
+                  <>
+                    {/* Provider selector */}
+                    <div className="flex flex-col gap-2">
+                      <label className="text-xs font-medium text-[var(--text-secondary)]">
+                        {t('agents.connect.selectProvider')}
+                      </label>
+                      <div className="grid grid-cols-3 gap-2">
+                        {PROVIDER_ORDER.map((id) => {
+                          const def = PROVIDER_REGISTRY[id];
+                          const active = selectedProvider === id;
+                          const keySet = hasKey(id);
+                          return (
+                            <button
+                              key={id}
+                              onClick={() => { setSelectedProvider(id); setSelectedModel(''); setValidationError(''); }}
+                              className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border transition-all cursor-pointer ${
+                                active
+                                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
+                                  : 'border-[var(--border-subtle)] bg-[var(--bg-tertiary)] hover:border-[var(--border-default)]'
+                              }`}
+                            >
+                              <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${PROVIDER_COLORS[id]} flex items-center justify-center text-white`}>
+                                {PROVIDER_ICONS[id]}
+                              </div>
+                              <span className="text-xs font-medium text-[var(--text-primary)]">{def.name}</span>
+                              {def.models.some((m) => m.free) && (
+                                <span className="px-1.5 py-0.5 text-[9px] font-medium bg-emerald-500/15 text-emerald-400 rounded-md">
+                                  {t('agents.connect.freeModel')}
+                                </span>
+                              )}
+                              {keySet && (
+                                <span className="flex items-center gap-1 text-[10px] text-emerald-400">
+                                  <CheckCircle2 size={10} />
+                                  {t('settings.providers.keySet')}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
 
-                {testStatus === 'ok' && (
-                  <div className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-[var(--radius-sm)] px-3 py-2">
-                    {t('gateway.success')}
-                  </div>
-                )}
-                {testStatus === 'error' && (
-                  <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-[var(--radius-sm)] px-3 py-2">
-                    {testError}
-                  </div>
-                )}
+                    {/* Model selector */}
+                    {selectedProvider && (
+                      <div className="flex flex-col gap-2">
+                        <label className="text-xs font-medium text-[var(--text-secondary)]">
+                          {t('agents.connect.selectModel')}
+                        </label>
+                        <div className="flex flex-col gap-1.5">
+                          {PROVIDER_REGISTRY[selectedProvider].models.map((m) => (
+                            <button
+                              key={m.id}
+                              onClick={() => { setSelectedModel(m.id); setValidationError(''); }}
+                              className={`flex items-center justify-between px-3 py-2.5 rounded-lg border transition-all cursor-pointer ${
+                                selectedModel === m.id
+                                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
+                                  : 'border-[var(--border-subtle)] bg-[var(--bg-tertiary)] hover:border-[var(--border-default)]'
+                              }`}
+                            >
+                              <span className="text-sm text-[var(--text-primary)]">{m.name}</span>
+                              <div className="flex items-center gap-2">
+                                {m.free && (
+                                  <span className="px-1.5 py-0.5 text-[9px] font-medium bg-emerald-500/15 text-emerald-400 rounded-md">
+                                    {t('agents.connect.freeModel')}
+                                  </span>
+                                )}
+                                {selectedModel === m.id && <CheckCircle2 size={14} className="text-[var(--accent-primary)]" />}
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
-                {endpoint && !endpoint.startsWith('https') && !endpoint.includes('localhost') && !endpoint.includes('127.0.0.1') && (
-                  <div className="flex items-center gap-2 px-3 py-2 text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-[var(--radius-sm)]">
-                    <Shield size={14} className="shrink-0" />
-                    <span>{t('agents.connect.sslWarning')}</span>
-                  </div>
+                    {/* API key warning */}
+                    {selectedProvider && !hasKey(selectedProvider) && (
+                      <div className="flex items-center gap-2 px-3 py-2 text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-[var(--radius-sm)]">
+                        <Settings size={14} className="shrink-0" />
+                        <span>{t('agents.connect.noApiKey')}</span>
+                        <a
+                          href={PROVIDER_SIGNUP_URLS[selectedProvider]}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 text-xs text-[var(--accent-primary)] hover:underline ml-auto shrink-0"
+                        >
+                          {PROVIDER_REGISTRY[selectedProvider].models.some((m) => m.free)
+                            ? t('providers.getKey')
+                            : t('providers.getKeyPaid')}
+                          <ExternalLink size={11} />
+                        </a>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="p-3 bg-[var(--bg-tertiary)] rounded-[var(--radius-md)] text-xs text-[var(--text-secondary)] space-y-1.5">
+                      <p><strong className="text-[var(--text-primary)]">{t('agents.connect.where')}</strong></p>
+                      <p>{t('agents.connect.whereDesc')}</p>
+                    </div>
+                    <Input
+                      label={t('agents.connect.url')}
+                      placeholder="192.168.1.50:18789"
+                      value={endpoint}
+                      onChange={(e) => { setEndpoint(e.target.value); setTestStatus('idle'); }}
+                      autoFocus
+                    />
+                    <Input
+                      label={t('agents.connect.token')}
+                      type="password"
+                      placeholder={t('agents.connect.tokenPlaceholder')}
+                      value={endpointToken}
+                      onChange={(e) => { setEndpointToken(e.target.value); setTestStatus('idle'); }}
+                    />
+
+                    {/* Test connection button + status */}
+                    <Button
+                      variant="secondary"
+                      onClick={handleTest}
+                      loading={testStatus === 'testing'}
+                      disabled={!endpoint.trim() || testStatus === 'testing'}
+                      className="w-full"
+                    >
+                      {testStatus === 'ok' ? (
+                        <span className="flex items-center gap-2 text-emerald-400"><CheckCircle2 size={16} /> {t('gateway.connect')} ✓</span>
+                      ) : testStatus === 'error' ? (
+                        <span className="flex items-center gap-2 text-red-400"><XCircle size={16} /> {t('gateway.connect')}</span>
+                      ) : testStatus === 'testing' ? (
+                        <span className="flex items-center gap-2"><Loader2 size={16} className="animate-spin" /> ...</span>
+                      ) : (
+                        t('settings.gateway.test')
+                      )}
+                    </Button>
+
+                    {testStatus === 'ok' && (
+                      <div className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-[var(--radius-sm)] px-3 py-2">
+                        {t('gateway.success')}
+                      </div>
+                    )}
+                    {testStatus === 'error' && (
+                      <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-[var(--radius-sm)] px-3 py-2">
+                        {testError}
+                      </div>
+                    )}
+
+                    {endpoint && !endpoint.startsWith('https') && !endpoint.includes('localhost') && !endpoint.includes('127.0.0.1') && (
+                      <div className="flex items-center gap-2 px-3 py-2 text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-[var(--radius-sm)]">
+                        <Shield size={14} className="shrink-0" />
+                        <span>{t('agents.connect.sslWarning')}</span>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -331,10 +528,16 @@ export function AgentCreator({ open, onClose }: AgentConnectorProps) {
                       <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
                         {name || t('agents.connect.namePlaceholder')}
                       </span>
-                      <Link2 size={12} className="text-[var(--accent-primary)]" />
+                      {connectionMode === 'provider' ? (
+                        <Cpu size={12} className="text-[var(--accent-primary)]" />
+                      ) : (
+                        <Link2 size={12} className="text-[var(--accent-primary)]" />
+                      )}
                     </div>
                     <p className="text-xs text-[var(--text-secondary)] truncate font-mono">
-                      {endpoint}
+                      {connectionMode === 'provider' && selectedProvider
+                        ? `${PROVIDER_REGISTRY[selectedProvider].name} · ${PROVIDER_REGISTRY[selectedProvider].models.find((m) => m.id === selectedModel)?.name || selectedModel}`
+                        : endpoint}
                     </p>
                   </div>
                 </div>
@@ -401,6 +604,13 @@ export function AgentCreator({ open, onClose }: AgentConnectorProps) {
           </motion.div>
         </AnimatePresence>
 
+        {/* Validation error */}
+        {validationError && (
+          <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-[var(--radius-sm)] px-3 py-2">
+            {validationError}
+          </div>
+        )}
+
         {/* Navigation */}
         <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]">
           <Button
@@ -416,7 +626,7 @@ export function AgentCreator({ open, onClose }: AgentConnectorProps) {
             <Button
               size="sm"
               icon={<ChevronRight size={14} />}
-              onClick={() => setStep(step + 1)}
+              onClick={() => { if (validateStep()) setStep(step + 1); }}
               disabled={!canProceed()}
             >
               {t('common.next')}

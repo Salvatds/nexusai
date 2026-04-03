@@ -1,6 +1,7 @@
 import type { Agent } from '@/types/agent';
 import type { Task } from '@/types/task';
 import type { Message } from '@/types/message';
+import { t } from '@/config/i18n';
 
 export const DEMO_AGENT_ID = 'demo-atlas';
 export const DEMO_CONVERSATION_ID = 'conv-demo-atlas';
@@ -17,14 +18,14 @@ export function createDemoAgent(): Agent {
     name: 'Atlas',
     avatar: '',
     predefinedAvatar: 'bot-nexus',
-    role: 'Asistente General',
-    description: 'Agente demo para explorar las funcionalidades de NexusAI',
+    role: t('demo.agent.role'),
+    description: t('demo.agent.desc'),
     status: 'online',
     capabilities: ['text', 'voice', 'code', 'tasks', 'files'],
-    skills: ['Respuestas ricas', 'Tablas', 'Formularios', 'Progreso'],
+    skills: [t('demo.skill.rich'), t('demo.skill.tables'), t('demo.skill.forms'), t('demo.skill.progress')],
     quickTools: [],
     model: 'demo',
-    personality: 'Amigable, profesional y demostrativo',
+    personality: '',
     color: '#6366f1',
     unreadCount: 0,
     muted: false,
@@ -47,8 +48,8 @@ export function createDemoTasks(): Task[] {
   return [
     {
       id: DEMO_TASK_ID_1,
-      title: 'Configurar gateway de produccion',
-      description: 'Conectar NexusAI con el servidor de agentes para usar agentes reales.',
+      title: t('demo.task1.title'),
+      description: t('demo.task1.desc'),
       agentId: DEMO_AGENT_ID,
       status: 'pending',
       priority: 'high',
@@ -56,15 +57,15 @@ export function createDemoTasks(): Task[] {
       updatedAt: now,
       tags: ['setup', 'gateway'],
       subtasks: [
-        { id: 'sub-1', title: 'Obtener URL del gateway WebSocket', completed: false },
-        { id: 'sub-2', title: 'Configurar token de autenticacion', completed: false },
-        { id: 'sub-3', title: 'Verificar conexion', completed: false },
+        { id: 'sub-1', title: t('demo.task1.sub1'), completed: false },
+        { id: 'sub-2', title: t('demo.task1.sub2'), completed: false },
+        { id: 'sub-3', title: t('demo.task1.sub3'), completed: false },
       ],
     },
     {
       id: DEMO_TASK_ID_2,
-      title: 'Explorar funcionalidades de NexusAI',
-      description: 'Probar las diferentes funciones disponibles en la aplicacion.',
+      title: t('demo.task2.title'),
+      description: t('demo.task2.desc'),
       agentId: DEMO_AGENT_ID,
       status: 'in_progress',
       priority: 'medium',
@@ -72,10 +73,10 @@ export function createDemoTasks(): Task[] {
       updatedAt: now,
       tags: ['demo', 'tutorial'],
       subtasks: [
-        { id: 'sub-4', title: 'Enviar un mensaje de texto', completed: true },
-        { id: 'sub-5', title: 'Probar contenido interactivo', completed: false },
-        { id: 'sub-6', title: 'Explorar ajustes y temas', completed: false },
-        { id: 'sub-7', title: 'Revisar la seccion de tareas', completed: false },
+        { id: 'sub-4', title: t('demo.task2.sub1'), completed: true },
+        { id: 'sub-5', title: t('demo.task2.sub2'), completed: false },
+        { id: 'sub-6', title: t('demo.task2.sub3'), completed: false },
+        { id: 'sub-7', title: t('demo.task2.sub4'), completed: false },
       ],
     },
   ];
@@ -84,107 +85,100 @@ export function createDemoTasks(): Task[] {
 // ── Demo response engine ──
 
 interface DemoResponse {
-  delay: number;       // ms before "typing"
-  typingDuration: number; // ms of typing indicator
-  content: string;     // markdown content (may include nexus: blocks)
+  delay: number;
+  typingDuration: number;
+  content: string;
 }
 
-const DEMO_RESPONSES: Array<{ match: RegExp; response: DemoResponse }> = [
+type ResponseBuilder = () => DemoResponse;
+
+const DEMO_RESPONSES: Array<{ match: RegExp; build: ResponseBuilder }> = [
   {
     match: /hola|hey|buenas|hi|hello|saludos/i,
-    response: {
+    build: () => ({
       delay: 300,
       typingDuration: 1200,
-      content: `¡Hola! 👋 Soy **Atlas**, tu agente demo en NexusAI.
-
-Estoy aquí para mostrarte todo lo que puedes hacer con esta app. Prueba a enviarme cualquier mensaje o pregúntame:
+      content: t('demo.resp.hello') + `
 
 \`\`\`nexus:quick_replies
 {
   "options": [
-    { "id": "qr1", "label": "¿Qué puedes hacer?", "emoji": "🤖", "value": "capacidades" },
-    { "id": "qr2", "label": "Muéstrame una tabla", "emoji": "📊", "value": "tabla" },
-    { "id": "qr3", "label": "¿Cómo conecto mi agente?", "emoji": "🔗", "value": "conectar" }
+    { "id": "qr1", "label": "${t('demo.qr.capabilities')}", "emoji": "🤖", "value": "capacidades" },
+    { "id": "qr2", "label": "${t('demo.qr.table')}", "emoji": "📊", "value": "tabla" },
+    { "id": "qr3", "label": "${t('demo.qr.connect')}", "emoji": "🔗", "value": "conectar" }
   ],
   "allowMultiple": false
 }
 \`\`\``,
-    },
+    }),
   },
   {
-    match: /capacidad|puedes hacer|funciones|features|qué haces/i,
-    response: {
+    match: /capacidad|puedes hacer|funciones|features|what can you|abilities/i,
+    build: () => ({
       delay: 400,
       typingDuration: 1800,
-      content: `NexusAI tiene muchas funcionalidades. Aquí tienes un resumen:
+      content: t('demo.resp.capabilities') + `
 
 \`\`\`nexus:info_card
 {
-  "title": "Funcionalidades de NexusAI",
-  "content": "Plataforma completa de comunicación con agentes de IA",
+  "title": "${t('demo.card.features.title')}",
+  "content": "${t('demo.card.features.content')}",
   "variant": "info",
   "stats": [
-    { "label": "Idiomas", "value": "30" },
-    { "label": "Temas", "value": "3" },
-    { "label": "Tipos de contenido rico", "value": "14" },
-    { "label": "Seguridad", "value": "AES-256" }
+    { "label": "${t('demo.card.features.languages')}", "value": "30" },
+    { "label": "${t('demo.card.features.themes')}", "value": "3" },
+    { "label": "${t('demo.card.features.richTypes')}", "value": "14" },
+    { "label": "${t('demo.card.features.security')}", "value": "AES-256" }
   ]
 }
 \`\`\`
 
-- **Chat en tiempo real** con streaming de respuestas
-- **Contenido interactivo**: botones, tablas, formularios, encuestas...
-- **Voz**: dictado y lectura de mensajes (STT/TTS)
-- **Grupos**: habla con varios agentes a la vez
-- **Tareas**: gestiona tareas creadas por tus agentes
-- **Seguridad**: PIN, cifrado AES-256-GCM, bloqueo automático
-- **30 idiomas** con detección automática
-- **Backup completo** de todos tus datos`,
-    },
+${t('demo.resp.capabilities.list')}`,
+    }),
   },
   {
-    match: /tabla|table|datos|data|estadísticas/i,
-    response: {
+    match: /tabla|table|datos|data|estadísticas|statistics/i,
+    build: () => ({
       delay: 300,
       typingDuration: 1500,
-      content: `Aquí tienes un ejemplo de tabla de datos interactiva:
+      content: t('demo.resp.table') + `
 
 \`\`\`nexus:data_table
 {
   "columns": [
-    { "key": "feature", "label": "Función" },
-    { "key": "status", "label": "Estado" },
-    { "key": "version", "label": "Versión" }
+    { "key": "feature", "label": "${t('demo.table.col.feature')}" },
+    { "key": "status", "label": "${t('demo.table.col.status')}" },
+    { "key": "version", "label": "${t('demo.table.col.version')}" }
   ],
   "rows": [
-    { "feature": "Chat en tiempo real", "status": "✅ Activo", "version": "1.0" },
-    { "feature": "Contenido rico", "status": "✅ Activo", "version": "1.0" },
-    { "feature": "Sistema de voz", "status": "✅ Activo", "version": "1.0" },
-    { "feature": "Chats de grupo", "status": "✅ Activo", "version": "1.0" },
-    { "feature": "Gestión de tareas", "status": "✅ Activo", "version": "1.0" },
-    { "feature": "Backup y restauración", "status": "✅ Activo", "version": "1.0" }
+    { "feature": "${t('demo.table.row.chat')}", "status": "✅", "version": "1.0" },
+    { "feature": "${t('demo.table.row.rich')}", "status": "✅", "version": "1.0" },
+    { "feature": "${t('demo.table.row.voice')}", "status": "✅", "version": "1.0" },
+    { "feature": "${t('demo.table.row.groups')}", "status": "✅", "version": "1.0" },
+    { "feature": "${t('demo.table.row.tasks')}", "status": "✅", "version": "1.0" },
+    { "feature": "${t('demo.table.row.backup')}", "status": "✅", "version": "1.0" }
   ],
   "sortable": true
 }
 \`\`\`
 
-Las tablas se pueden ordenar por cualquier columna. ¡Haz clic en los encabezados!`,
-    },
+${t('demo.resp.table.hint')}`,
+    }),
   },
   {
-    match: /conectar|connect|gateway|servidor|agente real/i,
-    response: {
+    match: /conectar|connect|gateway|servidor|server|agente real|real agent/i,
+    build: () => ({
       delay: 400,
       typingDuration: 1600,
-      content: `Para conectar tus agentes reales, sigue estos pasos:
+      content: t('demo.resp.connect') + `
 
 \`\`\`nexus:progress_tracker
 {
   "steps": [
-    { "label": "Tener un gateway WebSocket", "description": "Un servidor que conecta tus agentes", "status": "pending" },
-    { "label": "Ir a Ajustes > Gateway", "description": "Introduce la URL y el token", "status": "pending" },
-    { "label": "Crear un agente", "description": "Dale nombre, avatar y configúralo", "status": "pending" },
-    { "label": "¡Empezar a chatear!", "description": "Tu agente real estará listo", "status": "pending" }
+    { "label": "${t('demo.steps.gateway')}", "description": "${t('demo.steps.gateway.desc')}", "status": "pending" },
+    { "label": "${t('demo.steps.settings')}", "description": "${t('demo.steps.settings.desc')}", "status": "pending" },
+    { "label": "${t('demo.steps.create')}", "description": "${t('demo.steps.create.desc')}", "status": "pending" },
+    { "label": "${t('demo.steps.chat')}", "description": "${t('demo.steps.chat.desc')}", "status": "pending" }
   ],
   "currentStep": 0
 }
@@ -193,103 +187,87 @@ Las tablas se pueden ordenar por cualquier columna. ¡Haz clic en los encabezado
 \`\`\`nexus:action_buttons
 {
   "buttons": [
-    { "id": "go-settings", "label": "Ir a Ajustes", "action": "navigate_settings", "variant": "primary", "icon": "settings" },
-    { "id": "learn-more", "label": "Más información", "action": "learn_more", "variant": "secondary" }
+    { "id": "go-settings", "label": "${t('demo.btn.goSettings')}", "action": "navigate_settings", "variant": "primary", "icon": "settings" },
+    { "id": "learn-more", "label": "${t('demo.btn.learnMore')}", "action": "learn_more", "variant": "secondary" }
   ],
   "layout": "horizontal"
 }
 \`\`\``,
-    },
+    }),
   },
   {
-    match: /ayuda|help|cómo|how|uso|tutorial/i,
-    response: {
+    match: /ayuda|help|cómo|how|uso|tutorial|guide/i,
+    build: () => ({
       delay: 300,
       typingDuration: 1400,
-      content: `Estoy aquí para ayudarte. NexusAI es como **WhatsApp**, pero para hablar con tus agentes de IA.
-
-**Cosas que puedes hacer ahora mismo:**
-1. 💬 Envíame un mensaje y te responderé
-2. 🎨 Ve a **Ajustes > Apariencia** para cambiar el tema
-3. 🌍 Ve a **Ajustes > Idioma** para cambiar el idioma
-4. 🔒 Ve a **Ajustes > Seguridad** para configurar un PIN
-5. 📋 Ve a **Tareas** para ver tareas de ejemplo
-
-**Para usar agentes reales:**
-Necesitas un servidor gateway (WebSocket). Configúralo en **Ajustes > Gateway**.
+      content: t('demo.resp.help') + `
 
 \`\`\`nexus:quick_replies
 {
   "options": [
-    { "id": "qr-feat", "label": "Ver funcionalidades", "emoji": "⚡", "value": "capacidades" },
-    { "id": "qr-table", "label": "Ver tabla demo", "emoji": "📊", "value": "tabla" },
-    { "id": "qr-connect", "label": "Conectar agente real", "emoji": "🔗", "value": "conectar" }
+    { "id": "qr-feat", "label": "${t('demo.qr.capabilities')}", "emoji": "⚡", "value": "capacidades" },
+    { "id": "qr-table", "label": "${t('demo.qr.table')}", "emoji": "📊", "value": "tabla" },
+    { "id": "qr-connect", "label": "${t('demo.qr.connect')}", "emoji": "🔗", "value": "conectar" }
   ],
   "allowMultiple": false
 }
 \`\`\``,
-    },
+    }),
   },
   {
-    match: /gracias|thanks|genial|perfecto|great|ok/i,
-    response: {
+    match: /gracias|thanks|genial|perfecto|great|ok|awesome/i,
+    build: () => ({
       delay: 200,
       typingDuration: 800,
-      content: `¡De nada! 😊 Recuerda que soy un agente demo. Para aprovechar todo el potencial de NexusAI, conecta un gateway real en **Ajustes > Gateway**.
-
-¡Buena suerte con tus agentes! 🚀`,
-    },
+      content: t('demo.resp.thanks'),
+    }),
   },
   {
-    match: /código|code|programar|python|javascript/i,
-    response: {
+    match: /código|code|programar|python|javascript|program/i,
+    build: () => ({
       delay: 300,
       typingDuration: 1500,
-      content: `¡Claro! Los agentes de NexusAI pueden enviar bloques de código con resaltado de sintaxis:
+      content: t('demo.resp.code') + `
 
 \`\`\`nexus:code_block
 {
   "language": "python",
-  "code": "def fibonacci(n):\\n    if n <= 1:\\n        return n\\n    return fibonacci(n-1) + fibonacci(n-2)\\n\\n# Ejemplo\\nfor i in range(10):\\n    print(f'F({i}) = {fibonacci(i)}')",
+  "code": "def fibonacci(n):\\n    if n <= 1:\\n        return n\\n    return fibonacci(n-1) + fibonacci(n-2)\\n\\n# Example\\nfor i in range(10):\\n    print(f'F({i}) = {fibonacci(i)}')",
   "filename": "fibonacci.py",
   "highlightLines": [2, 3],
   "runnable": false
 }
 \`\`\`
 
-Los agentes reales pueden generar, analizar y ejecutar código en múltiples lenguajes.`,
-    },
+${t('demo.resp.code.hint')}`,
+    }),
   },
 ];
 
-const DEFAULT_DEMO_RESPONSE: DemoResponse = {
-  delay: 300,
-  typingDuration: 1200,
-  content: `He recibido tu mensaje. Soy **Atlas**, el agente demo de NexusAI.
-
-En el modo demo puedo mostrarte las funcionalidades de la app. Prueba a preguntarme:
-- "¿Qué puedes hacer?" — Para ver las funcionalidades
-- "Muéstrame una tabla" — Para ver contenido interactivo
-- "¿Cómo conecto mi agente?" — Para configurar agentes reales
-- "Ayuda" — Para ver la guía rápida
+function buildDefaultResponse(): DemoResponse {
+  return {
+    delay: 300,
+    typingDuration: 1200,
+    content: t('demo.resp.default') + `
 
 \`\`\`nexus:quick_replies
 {
   "options": [
-    { "id": "qr-d1", "label": "Funcionalidades", "emoji": "⚡", "value": "capacidades" },
-    { "id": "qr-d2", "label": "Tabla demo", "emoji": "📊", "value": "tabla" },
-    { "id": "qr-d3", "label": "Conectar agente", "emoji": "🔗", "value": "conectar" }
+    { "id": "qr-d1", "label": "${t('demo.qr.capabilities')}", "emoji": "⚡", "value": "capacidades" },
+    { "id": "qr-d2", "label": "${t('demo.qr.table')}", "emoji": "📊", "value": "tabla" },
+    { "id": "qr-d3", "label": "${t('demo.qr.connect')}", "emoji": "🔗", "value": "conectar" }
   ],
   "allowMultiple": false
 }
 \`\`\``,
-};
+  };
+}
 
 export function getDemoResponse(input: string): DemoResponse {
-  for (const { match, response } of DEMO_RESPONSES) {
-    if (match.test(input)) return response;
+  for (const { match, build } of DEMO_RESPONSES) {
+    if (match.test(input)) return build();
   }
-  return DEFAULT_DEMO_RESPONSE;
+  return buildDefaultResponse();
 }
 
 export function createDemoWelcomeMessage(conversationId: string): Message {
@@ -297,17 +275,13 @@ export function createDemoWelcomeMessage(conversationId: string): Message {
     id: `demo-welcome-${Date.now()}`,
     conversationId,
     role: 'agent',
-    content: `¡Bienvenido a **NexusAI**! 🚀
-
-Soy **Atlas**, tu agente de demostración. Estoy aquí para que explores todas las funcionalidades de la app antes de conectar tus propios agentes de IA.
-
-**Esto es un modo demo** — las respuestas son predefinidas y no requieren conexión a ningún servidor.
+    content: t('demo.welcome') + `
 
 \`\`\`nexus:action_buttons
 {
   "buttons": [
-    { "id": "demo-start", "label": "¿Qué puedes hacer?", "action": "show_capabilities", "variant": "primary" },
-    { "id": "demo-connect", "label": "Conectar agente real", "action": "navigate_settings", "variant": "secondary" }
+    { "id": "demo-start", "label": "${t('demo.qr.capabilities')}", "action": "show_capabilities", "variant": "primary" },
+    { "id": "demo-connect", "label": "${t('demo.qr.connect')}", "action": "navigate_settings", "variant": "secondary" }
   ],
   "layout": "horizontal"
 }

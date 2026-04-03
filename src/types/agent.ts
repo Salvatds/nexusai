@@ -1,3 +1,5 @@
+import type { AIProviderType } from './provider';
+
 /** Predefined avatar options (SVG-based identicons) */
 export type PredefinedAvatar =
   | 'bot-classic' | 'bot-sphere' | 'bot-hex' | 'bot-crystal'
@@ -35,6 +37,10 @@ export interface Agent {
   endpoint?: string;
   /** Optional per-agent auth token. If empty, uses the global token. */
   endpointToken?: string;
+  /** AI provider for direct API calls (when not using endpoint/gateway) */
+  provider?: AIProviderType;
+  /** Model ID for the selected provider */
+  providerModel?: string;
   /** Custom system prompt / instructions for this agent */
   systemPrompt?: string;
   /** Persistent memory/notes for context across conversations */

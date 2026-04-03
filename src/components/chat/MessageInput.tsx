@@ -48,6 +48,7 @@ export function MessageInput({ onSend, onAttach, onVoice, disabled, placeholder 
           onChange={handleInput}
           onKeyDown={handleKeyDown}
           placeholder={placeholder || t('chat.placeholder')}
+          aria-label={t('chat.placeholder')}
           disabled={disabled}
           rows={1}
           className="flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none resize-none py-1.5 px-1"

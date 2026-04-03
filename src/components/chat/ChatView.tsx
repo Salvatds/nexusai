@@ -17,6 +17,9 @@ import { useTranslation } from '@/config/i18n';
 import { sendMessageStream, normalizeBaseUrl } from '@/services/openclaw';
 import { isDemoAgent, getDemoResponse, createDemoWelcomeMessage } from '@/services/demo/DemoService';
 import { parseRichContent } from '@/services/gateway/protocols';
+import { useProviderStore } from '@/stores/useProviderStore';
+import { sendProviderMessage, buildMessagesArray } from '@/services/providers/ProviderService';
+import { useToastStore } from '@/stores/useToastStore';
 
 interface ChatViewProps {
   agent: Agent;
@@ -57,6 +60,7 @@ export function ChatView({ agent, conversationId }: ChatViewProps) {
   const gatewayStatus = useGatewayStore((s) => s.status);
   const gateway = useGateway();
   const isDemo = isDemoAgent(agent.id);
+  const useDemoMode = isDemo && !agent.provider;
 
   const [showProfile, setShowProfile] = useState(true);
   const [showUploader, setShowUploader] = useState(false);
@@ -69,7 +73,7 @@ export function ChatView({ agent, conversationId }: ChatViewProps) {
   useEffect(() => {
     if (!welcomeSent.current && messages.length === 0) {
       welcomeSent.current = true;
-      if (isDemo) {
+      if (useDemoMode) {
         const demoWelcome = createDemoWelcomeMessage(conversationId);
         const { text, richBlocks } = parseRichContent(demoWelcome.content);
         addMessage(conversationId, {
@@ -89,7 +93,7 @@ export function ChatView({ agent, conversationId }: ChatViewProps) {
         addMessage(conversationId, welcome);
       }
     }
-  }, [conversationId, agent, messages.length, addMessage, isDemo, t]);
+  }, [conversationId, agent, messages.length, addMessage, useDemoMode, t]);
 
   const handleSend = useCallback(async (text: string) => {
     const userMsg: Message = {
@@ -103,8 +107,8 @@ export function ChatView({ agent, conversationId }: ChatViewProps) {
     addMessage(conversationId, userMsg);
     updateAgent(agent.id, { status: 'thinking' });
 
-    // 0. Demo agent — local rich responses with simulated streaming
-    if (isDemo) {
+    // 0. Demo mode (Atlas without provider) — local rich responses with simulated streaming
+    if (useDemoMode) {
       const demo = getDemoResponse(text);
       await new Promise((r) => setTimeout(r, demo.delay));
 
@@ -136,7 +140,85 @@ export function ChatView({ agent, conversationId }: ChatViewProps) {
       return;
     }
 
-    // 1. If agent has a direct endpoint (OpenClaw HTTP API), use it
+    // 1. If agent has a provider configured, use direct API
+    if (agent.provider && agent.providerModel) {
+      const apiKey = useProviderStore.getState().getKey(agent.provider);
+      if (!apiKey) {
+        // NO fallthrough — show explicit error
+        updateAgent(agent.id, { status: 'online' });
+        const errMsg = t('providers.error.noKey').replace('{0}', agent.provider);
+        useToastStore.getState().addToast('warning', errMsg, 6000);
+        addMessage(conversationId, {
+          id: `msg-${Date.now()}-error`,
+          conversationId,
+          role: 'system',
+          content: `⚠️ ${errMsg}`,
+          timestamp: new Date(),
+          status: 'error',
+        });
+        return;
+      }
+
+      const startTime = Date.now();
+      const chatMessages = buildMessagesArray(agent, messages);
+      try {
+        const result = await sendProviderMessage(
+          agent.provider,
+          apiKey,
+          agent.providerModel,
+          chatMessages,
+          { temperature: agent.config.temperature, maxTokens: agent.config.maxTokens },
+          (chunk) => setStreamingContent(chunk),
+        );
+        setStreamingContent(null);
+        updateAgent(agent.id, { status: 'online' });
+
+        if (result.error) {
+          let errorText = result.error;
+          if (result.error === 'INVALID_KEY') errorText = t('providers.error.invalidKey');
+          else if (result.error.startsWith('RATE_LIMIT')) errorText = t('providers.error.rateLimit');
+          addMessage(conversationId, {
+            id: `msg-${Date.now()}-error`,
+            conversationId,
+            role: 'agent',
+            content: `⚠️ ${errorText}`,
+            timestamp: new Date(),
+            status: 'error',
+          });
+        } else {
+          const { text: cleanText, richBlocks } = parseRichContent(result.content);
+          addMessage(conversationId, {
+            id: `msg-${Date.now()}-agent`,
+            conversationId,
+            role: 'agent',
+            content: cleanText,
+            richContent: richBlocks.length > 0 ? richBlocks : undefined,
+            timestamp: new Date(),
+            status: 'delivered',
+            metadata: {
+              model: result.model,
+              tokensUsed: result.tokensUsed,
+              latencyMs: Date.now() - startTime,
+            },
+          });
+        }
+        return;
+      } catch {
+        setStreamingContent(null);
+        updateAgent(agent.id, { status: 'error' });
+        addMessage(conversationId, {
+          id: `msg-${Date.now()}-error`,
+          conversationId,
+          role: 'agent',
+          content: `⚠️ ${t('providers.error.invalidKey')}`,
+          timestamp: new Date(),
+          status: 'error',
+        });
+        return;
+      }
+    }
+
+    // 2. If agent has a direct endpoint (OpenClaw HTTP API), use it
     if (agent.endpoint) {
       try {
         const config = {
@@ -214,7 +296,7 @@ export function ChatView({ agent, conversationId }: ChatViewProps) {
       status: 'delivered',
     };
     addMessage(conversationId, assistantMsg);
-  }, [conversationId, agent, gatewayStatus, gateway, addMessage, updateAgent, isDemo]);
+  }, [conversationId, agent, gatewayStatus, gateway, addMessage, updateAgent, useDemoMode]);
 
   const handleFilesSelected = useCallback((files: File[]) => {
     setShowUploader(false);
@@ -250,8 +332,8 @@ export function ChatView({ agent, conversationId }: ChatViewProps) {
       <div className="flex-1 flex flex-col min-w-0">
         <ChatHeader agent={agent} onProfileToggle={() => setShowProfile(!showProfile)} onClearChat={() => clearConversation(conversationId)} />
 
-        {/* Demo mode banner */}
-        {isDemo && (
+        {/* Demo mode banner — only when Atlas has no provider */}
+        {useDemoMode && (
           <div className="flex items-center gap-2 px-4 py-2 bg-[var(--accent-warning)]/10 border-b border-[var(--accent-warning)]/20">
             <span className="text-xs text-[var(--accent-warning)] flex-1">
               {t('demo.banner')}

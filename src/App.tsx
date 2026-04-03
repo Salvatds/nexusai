@@ -12,7 +12,12 @@ import { useAutoLock } from '@/hooks/useAutoLock';
 import { DataMigrationService } from '@/services/migration/DataMigrationService';
 import { useAgentStore } from '@/stores/useAgentStore';
 import { useTaskStore } from '@/stores/useTaskStore';
-import { createDemoAgent, createDemoTasks } from '@/services/demo/DemoService';
+import { useProviderStore } from '@/stores/useProviderStore';
+import { createDemoAgent, createDemoTasks, DEMO_AGENT_ID } from '@/services/demo/DemoService';
+import { PROVIDER_REGISTRY, type AIProviderType } from '@/types/provider';
+import { initCryptoCache } from '@/utils/crypto';
+import { useToastStore } from '@/stores/useToastStore';
+import { ToastContainer } from '@/components/common/Toast';
 
 // Lazy-loaded pages for code splitting
 const HomePage = lazy(() => import('@/pages/HomePage'));
@@ -20,6 +25,7 @@ const AgentPage = lazy(() => import('@/pages/AgentPage').then(m => ({ default: m
 const GroupPage = lazy(() => import('@/pages/GroupPage').then(m => ({ default: m.GroupPage })));
 const TasksPage = lazy(() => import('@/pages/TasksPage').then(m => ({ default: m.TasksPage })));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
+
 const OnboardingPage = lazy(() => import('@/pages/OnboardingPage').then(m => ({ default: m.OnboardingPage })));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 const CommandPalette = lazy(() => import('@/components/layout/CommandPalette'));
@@ -41,26 +47,72 @@ export default function App() {
   const hasPIN = useAuthStore((s) => s.hasPIN);
   const isLocked = useAuthStore((s) => s.isLocked);
 
+  // Global toast notifications
+  const toasts = useToastStore((s) => s.toasts);
+  const dismissToast = useToastStore((s) => s.dismissToast);
+
   useKeyboard();
   useGateway();
   useAutoLock();
 
-  // Run data migrations on app startup (v1->v2, v2->v3, etc.)
+  // Initialize crypto cache + run data migrations on startup
   useEffect(() => {
-    DataMigrationService.runMigrations().catch((err) =>
-      console.error('[App] Migration failed:', err)
-    );
+    initCryptoCache()
+      .then(() => DataMigrationService.runMigrations())
+      .catch((err) => console.error('[App] Startup failed:', err));
   }, []);
 
-  // Seed demo agent & tasks if no agents exist
+  // Ensure Atlas always exists as the native app assistant
   useEffect(() => {
-    const agents = useAgentStore.getState().agents;
-    if (agents.length === 0) {
-      useAgentStore.getState().addAgent(createDemoAgent());
+    const agentStore = useAgentStore.getState();
+    if (!agentStore.agents.some((a) => a.id === DEMO_AGENT_ID)) {
+      agentStore.addAgent(createDemoAgent());
       const tasks = createDemoTasks();
       const taskStore = useTaskStore.getState();
       tasks.forEach((t) => taskStore.addTask(t));
     }
+  }, []);
+
+  // Auto-assign provider to Atlas when a provider key becomes available
+  useEffect(() => {
+    const PRIORITY: AIProviderType[] = ['groq', 'openrouter', 'openai'];
+
+    function syncAtlasProvider() {
+      const atlas = useAgentStore.getState().getAgent(DEMO_AGENT_ID);
+      if (!atlas) return;
+
+      const providerState = useProviderStore.getState();
+
+      // If Atlas already has a valid provider with a key, keep it
+      if (atlas.provider && providerState.hasKey(atlas.provider)) return;
+
+      // Find the first provider with a key (prioritize free tiers)
+      for (const id of PRIORITY) {
+        if (providerState.hasKey(id)) {
+          const firstModel = PROVIDER_REGISTRY[id].models[0];
+          useAgentStore.getState().updateAgent(DEMO_AGENT_ID, {
+            provider: id,
+            providerModel: firstModel.id,
+            model: firstModel.id,
+          });
+          return;
+        }
+      }
+
+      // No provider keys — revert to demo mode
+      if (atlas.provider) {
+        useAgentStore.getState().updateAgent(DEMO_AGENT_ID, {
+          provider: undefined,
+          providerModel: undefined,
+          model: 'demo',
+        });
+      }
+    }
+
+    // Run once on mount and subscribe to provider changes
+    syncAtlasProvider();
+    const unsubscribe = useProviderStore.subscribe(syncAtlasProvider);
+    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -122,6 +174,7 @@ export default function App() {
         <Suspense fallback={<PageLoader />}>
           <OnboardingPage />
         </Suspense>
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       </ErrorBoundary>
     );
   }
@@ -131,6 +184,7 @@ export default function App() {
     return (
       <ErrorBoundary>
         <LockScreen />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       </ErrorBoundary>
     );
   }
@@ -152,6 +206,7 @@ export default function App() {
       <Suspense fallback={null}>
         <CommandPalette />
       </Suspense>
+      <ToastContainer toasts={toasts} onDismiss={dismissToast} />
     </ErrorBoundary>
   );
 }

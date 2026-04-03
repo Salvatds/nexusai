@@ -1,73 +1,94 @@
-# React + TypeScript + Vite
+# NexusAI
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+[![License: BUSL-1.1](https://img.shields.io/badge/License-BUSL--1.1-blue.svg)](LICENSE)
 
-Currently, two official plugins are available:
+Your AI command center. Connect with AI providers and chat with your AI agents in real-time with streaming responses.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+> **Note:** This project is source-available under the [Business Source License 1.1](LICENSE), **not** open source. See [License](#license) for details.
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **3 native AI providers** — OpenAI, Groq (free), OpenRouter (free) with SSE streaming
+- **Custom agents** — Create agents with unique personalities, models, and capabilities
+- **Atlas** — Built-in assistant that works out of the box, auto-upgrades to real AI when a provider is configured
+- **Rich content** — 14 interactive block types (buttons, forms, tables, carousels, polls, code, maps...)
+- **Group chats** — Talk to multiple agents simultaneously
+- **Voice** — Speech-to-text and text-to-speech with multiple providers
+- **Tasks** — Agent-managed tasks with priorities, subtasks, and due dates
+- **Security** — PIN (PBKDF2), AES-256-GCM encryption, biometric auth, obfuscated API keys
+- **30 languages** — Auto-detected from browser
+- **3 themes** — Dark, Light, OLED Black with full color customization
+- **Offline-first** — All data stored locally (localStorage + IndexedDB)
+- **Cross-platform** — Web (PWA), Android (Google Play), iOS (App Store) via Capacitor
 
-## Expanding the ESLint configuration
+## Tech Stack
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+| | |
+|---|---|
+| **Frontend** | React 19 + TypeScript 5.9 + Vite 8 |
+| **Styling** | Tailwind CSS 4.2 |
+| **State** | Zustand with persist middleware |
+| **Storage** | localStorage + IndexedDB (Dexie.js) |
+| **Animations** | Framer Motion |
+| **Icons** | Lucide React (600+) |
+| **Native** | Capacitor 8.3 (Android + iOS) |
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Getting Started
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+```bash
+# Install dependencies
+npm install
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+# Start dev server
+npm run dev
+
+# Build for production
+npm run build
+
+# Build for Android
+npm run build:android
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Project Structure
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
 ```
+src/
+  components/     # UI components (auth, chat, common, layout, rich, voice, settings)
+  config/         # i18n, themes, constants
+  hooks/          # Custom hooks
+  pages/          # Route pages (Home, Agent, Group, Tasks, Settings, Onboarding)
+  services/       # Business logic (providers, demo, backup, gateway, media, voice)
+  stores/         # Zustand stores (agents, messages, providers, settings, auth...)
+  types/          # TypeScript definitions
+  utils/          # Encryption, formatting, validation
+```
+
+## Android Production Build
+
+Requires JDK 21 and Android SDK (platform 36).
+
+```bash
+npm run build:android
+cd android
+JAVA_HOME="$HOME/jdk-21/jdk-21.0.10+7" ./gradlew bundleRelease
+```
+
+Output: `android/app/build/outputs/bundle/release/app-release.aab`
+
+## Privacy
+
+NexusAI does **not** collect any personal data. All data stays on your device.
+
+- [Privacy Policy (ES/EN)](https://salvatds.github.io/nexusai-privacy)
+- Contact: nexusai.app@proton.me
+
+## License
+
+This project is **source-available**, not open source. It is licensed under the [Business Source License 1.1](LICENSE) (SPDX: `BUSL-1.1`).
+
+- **Permitted**: Non-production use. Production use that does not offer the Licensed Work as a hosted or managed service to third parties.
+- **Not permitted**: Offering NexusAI (or a substantially similar derivative) as a competing hosted/managed service.
+- **Change Date**: 2030-04-03 — on this date the code automatically becomes available under [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+- **Commercial licensing**: Contact nexusai.app@proton.me for alternative arrangements.
+
+See the [LICENSE](LICENSE) file for full terms.

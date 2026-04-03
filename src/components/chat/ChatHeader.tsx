@@ -34,6 +34,7 @@ export function ChatHeader({ agent, onProfileToggle, onClearChat }: ChatHeaderPr
       {isMobile && (
         <button
           onClick={() => navigate('/')}
+          aria-label={t('common.back')}
           className="p-1 -ml-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
         >
           <ArrowLeft size={20} />

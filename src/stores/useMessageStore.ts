@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Message } from '@/types/message';
+import { useToastStore } from '@/stores/useToastStore';
+import { t } from '@/config/i18n';
 
 const EMPTY_MESSAGES: Message[] = [];
 const MAX_MESSAGES_PER_CONVERSATION = 500;
@@ -29,10 +31,19 @@ export const useMessageStore = create<MessageState>()(
       addMessage: (conversationId, message) => set((s) => {
         const existing = s.messages[conversationId] ?? [];
         const updated = [...existing, message];
-        // Trim oldest messages if over limit to prevent localStorage bloat
-        const trimmed = updated.length > MAX_MESSAGES_PER_CONVERSATION
+        const overLimit = updated.length > MAX_MESSAGES_PER_CONVERSATION;
+        const trimmed = overLimit
           ? updated.slice(updated.length - MAX_MESSAGES_PER_CONVERSATION)
           : updated;
+
+        if (overLimit) {
+          const dropped = updated.length - MAX_MESSAGES_PER_CONVERSATION;
+          useToastStore.getState().addToast(
+            'info',
+            t('messages.trimmed').replace('{0}', String(dropped)),
+          );
+        }
+
         return {
           messages: { ...s.messages, [conversationId]: trimmed },
         };

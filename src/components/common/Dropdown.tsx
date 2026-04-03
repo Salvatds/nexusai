@@ -30,7 +30,7 @@ export function Dropdown({ trigger, items, align = 'right' }: DropdownProps) {
 
   return (
     <div ref={ref} className="relative inline-flex">
-      <div onClick={() => setOpen(!open)}>{trigger}</div>
+      <div role="button" tabIndex={0} onClick={() => setOpen(!open)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(!open); } }}>{trigger}</div>
       <AnimatePresence>
         {open && (
           <motion.div

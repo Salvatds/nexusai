@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import type { Task, TaskStatus } from '@/types/task';
 
 interface TaskState {
@@ -12,28 +13,40 @@ interface TaskState {
   getTasksByStatus: (status: TaskStatus) => Task[];
 }
 
-export const useTaskStore = create<TaskState>()((set, get) => ({
-  tasks: [],
+export const useTaskStore = create<TaskState>()(
+  persist(
+    (set, get) => ({
+      tasks: [],
 
-  addTask: (task) => set((s) => ({ tasks: [...s.tasks, task] })),
+      addTask: (task) => set((s) => ({ tasks: [...s.tasks, task] })),
 
-  updateTask: (id, updates) => set((s) => ({
-    tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...updates } : t)),
-  })),
+      updateTask: (id, updates) => set((s) => ({
+        tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...updates, updatedAt: new Date() } : t)),
+      })),
 
-  removeTask: (id) => set((s) => ({
-    tasks: s.tasks.filter((t) => t.id !== id),
-  })),
+      removeTask: (id) => set((s) => ({
+        tasks: s.tasks.filter((t) => t.id !== id),
+      })),
 
-  setTaskStatus: (id, status) => set((s) => ({
-    tasks: s.tasks.map((t) =>
-      t.id === id
-        ? { ...t, status, ...(status === 'completed' ? { completedAt: new Date() } : {}) }
-        : t
-    ),
-  })),
+      setTaskStatus: (id, status) => set((s) => ({
+        tasks: s.tasks.map((t) =>
+          t.id === id
+            ? { ...t, status, updatedAt: new Date(), ...(status === 'completed' ? { completedAt: new Date() } : {}) }
+            : t
+        ),
+      })),
 
-  getTasksByAgent: (agentId) => get().tasks.filter((t) => t.agentId === agentId),
+      getTasksByAgent: (agentId) => get().tasks.filter((t) => t.agentId === agentId),
 
-  getTasksByStatus: (status) => get().tasks.filter((t) => t.status === status),
-}));
+      getTasksByStatus: (status) => get().tasks.filter((t) => t.status === status),
+    }),
+    {
+      name: 'nexus-tasks',
+      version: 1,
+      partialize: (state) => ({ tasks: state.tasks }),
+      migrate: (persisted: unknown) => {
+        return persisted as Partial<TaskState>;
+      },
+    }
+  )
+);

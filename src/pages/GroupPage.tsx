@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { useParams, Navigate } from 'react-router-dom';
+import { useParams, Navigate, useNavigate } from 'react-router-dom';
 import { useGroupStore } from '@/stores/useGroupStore';
 import { useAgentStore } from '@/stores/useAgentStore';
 import { useGatewayStore } from '@/stores/useGatewayStore';
@@ -7,7 +7,7 @@ import { useGateway } from '@/hooks/useGateway';
 import { useMessageStore } from '@/stores/useMessageStore';
 import GroupChat, { type GroupMessage } from '@/components/agents/GroupChat';
 import { generateId } from '@/utils/formatters';
-import { useNavigate } from 'react-router-dom';
+import { t } from '@/config/i18n';
 
 export function GroupPage() {
   const { groupId } = useParams<{ groupId: string }>();
@@ -27,10 +27,9 @@ export function GroupPage() {
 
   useEffect(() => {
     if (!storeMessages || !isConnected) return;
-    // Convert store messages to GroupMessage format
     const converted: GroupMessage[] = storeMessages.map((m) => ({
       id: m.id,
-      agentId: m.role === 'user' ? 'user' : (m.metadata as any)?.agentId ?? 'unknown',
+      agentId: m.role === 'user' ? 'user' : (m.metadata as Record<string, unknown>)?.agentId as string ?? 'unknown',
       role: m.role === 'agent' ? 'agent' : 'user',
       content: m.content,
       timestamp: new Date(m.timestamp),
@@ -39,7 +38,6 @@ export function GroupPage() {
   }, [storeMessages, isConnected]);
 
   const handleSend = useCallback((text: string) => {
-    // Add user message
     const userMsg: GroupMessage = {
       id: generateId(),
       agentId: 'user',
@@ -52,14 +50,13 @@ export function GroupPage() {
     if (!group) return;
 
     if (isConnected) {
-      // Send through real gateway — responses come via MessageRouter
       send({
         type: 'chat.send',
         session: `group-${group.id}`,
         content: { text },
       });
     } else {
-      // Fallback: simulate responses from group agents (demo mode)
+      // Demo mode: simulate responses from group agents
       const respondingAgents = group.agentIds
         .map((id) => agents.find((a) => a.id === id))
         .filter(Boolean);
@@ -71,7 +68,7 @@ export function GroupPage() {
             id: generateId(),
             agentId: agent.id,
             role: 'agent',
-            content: getGroupResponse(text, agent.name, idx),
+            content: getGroupResponse(idx),
             timestamp: new Date(),
           };
           setMessages((prev) => [...prev, response]);
@@ -96,28 +93,12 @@ export function GroupPage() {
   );
 }
 
-function getGroupResponse(_input: string, _agentName: string, index: number): string {
-  const responses: string[][] = [
-    // First agent responses
-    [
-      `Desde mi perspectiva, creo que podemos abordar esto de manera estructurada. ¿Qué opinan los demás?`,
-      `He analizado la solicitud. Aquí van mis ideas iniciales sobre el tema.`,
-      `Interesante pregunta. Déjame compartir lo que sé al respecto.`,
-    ],
-    // Second agent responses
-    [
-      `Estoy de acuerdo con lo anterior y añadiría que también podríamos considerar alternativas.`,
-      `Complementando lo que se ha dicho, tengo datos adicionales que podrían ser útiles.`,
-      `Mi análisis sugiere un enfoque ligeramente diferente. Veamos los pros y contras.`,
-    ],
-    // Third+ agent responses
-    [
-      `Resumiendo las contribuciones del grupo, creo que tenemos un plan sólido.`,
-      `Aporto una perspectiva adicional que podría enriquecer la discusión.`,
-      `Basándome en la experiencia del equipo, propongo lo siguiente.`,
-    ],
+function getGroupResponse(index: number): string {
+  const pools: string[][] = [
+    [t('group.demo.first.0'), t('group.demo.first.1'), t('group.demo.first.2')],
+    [t('group.demo.second.0'), t('group.demo.second.1'), t('group.demo.second.2')],
+    [t('group.demo.third.0'), t('group.demo.third.1'), t('group.demo.third.2')],
   ];
-
-  const pool = responses[Math.min(index, responses.length - 1)];
+  const pool = pools[Math.min(index, pools.length - 1)];
   return pool[Math.floor(Math.random() * pool.length)];
 }
